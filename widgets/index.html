@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>수업 위젯 — 나만의 자료실</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+.wc{display:flex;gap:16px;align-items:flex-start;padding:18px;text-decoration:none}
+.wc:hover{border-color:var(--ac)}
+.wc .e{font-size:40px;line-height:1;width:56px;height:56px;display:grid;place-items:center;background:var(--bg);border-radius:14px;flex:none}
+.wc b{font-size:17px}
+</style>
+</head>
+<body>
+<header class="top" data-title="🧰 수업 위젯"></header>
+<main>
+  <p class="lead">수업 시간에 바로 띄워 쓰는 도구예요. 모두 프로젝터에서 잘 보이게 크게 만들었고, <b>⛶ 전체 화면</b> 버튼과 <b>스페이스바</b>로 조작할 수 있어요. 명단·점수는 이 브라우저에 저장돼요.</p>
+  <h2 class="sec">직접 만든 위젯</h2><div class="grid" id="mine"></div>
+  <h2 class="sec">내 다른 수업 자료</h2><div class="grid" id="ext"></div>
+  <h2 class="sec">추가하는 법</h2>
+  <ol class="how"><li>새 위젯 html을 <code>widgets/</code>에 넣고 <code>widgets/data.js</code>에 한 줄 추가 → push.</li>
+  <li>바깥 링크는 <code>file</code> 대신 <code>url</code>을 쓰면 돼요. AI에게는 <a href="../prompts/#p-school-tool">교실용 작은 도구 프롬프트</a>로 맡기세요.</li></ol>
+</main>
+<script src="../assets/common.js"></script>
+<script src="data.js"></script>
+<script>
+const card=w=>{const a=document.createElement('a');a.className='card wc';a.id='w-'+w.id;a.href=w.file||w.url;if(w.url)a.target='_blank';
+  a.innerHTML=`<span class="e">${w.emoji}</span><span><b>${w.name}</b>${w.url?' ↗':''}<br><small>${w.desc}</small><br><span class="row" style="margin-top:6px">${w.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</span></span>`;return a};
+$('#mine').replaceChildren(...WIDGETS.filter(w=>w.file).map(card));
+$('#ext').replaceChildren(...WIDGETS.filter(w=>w.url).map(card));
+</script>
+</body>
+</html>

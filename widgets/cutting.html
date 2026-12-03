@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>절삭 조건 계산기 — 나만의 자료실</title>
+<link rel="stylesheet" href="../assets/common.css">
+<link rel="stylesheet" href="widget.css">
+<style>
+main.w{justify-content:flex-start}
+.tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px}
+.tabs button{border:0;background:none;font-size:18px;padding:8px 22px}.tabs button.on{background:var(--ac);color:#fff}
+.calc{display:grid;grid-template-columns:minmax(280px,420px) minmax(300px,1fr);gap:22px;width:min(1200px,96vw)}
+.in{display:flex;flex-direction:column;gap:14px}
+.in label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut)}
+.in input,.in select{font-size:20px}
+.res{display:flex;flex-direction:column;gap:14px}
+.res .card{padding:20px 24px}
+.res .big{font-size:min(12vmin,88px);color:var(--ac)}
+.res .big small{font-size:24px;color:var(--mut);margin-left:6px;font-weight:700}
+.f{font:15px/1.8 ui-monospace,Consolas,monospace;color:var(--mut)}
+.note{font-size:13px;color:var(--mut)}
+@media(max-width:760px){.calc{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top" data-title="⚙️ 절삭 조건 계산기"><a class="btn sm" href="./">수업 위젯 목록</a></header>
+<main class="w">
+  <div class="tabs"><button data-m="lathe" class="on">선반</button><button data-m="mill">밀링·머시닝센터</button></div>
+  <div class="calc">
+    <div class="in card pad">
+      <label>재질 · 공구 <span class="row"><select id="mat" style="flex:1"></select><select id="tool"><option value="1">초경</option><option value="0.2">HSS</option></select></span></label>
+      <label><span id="dl">공작물 지름 D (mm)</span><input type="number" id="D" value="40" step="0.5" min="0.1"></label>
+      <label>절삭 속도 V (m/min) <input type="number" id="V" value="180" step="5" min="1"></label>
+      <label id="fzL"><span id="fl">이송 f (mm/rev)</span><input type="number" id="f" value="0.2" step="0.01" min="0.001"></label>
+      <label id="zL" hidden>날 수 z <input type="number" id="z" value="4" step="1" min="1"></label>
+      <label>기계 최고 회전수 (rpm) <input type="number" id="max" value="3000" step="100"></label>
+    </div>
+    <div class="res">
+      <div class="card"><small>주축 회전수 N</small><div class="big" id="N">0<small>rpm</small></div><div class="f" id="Nf"></div><div class="note" id="warn"></div></div>
+      <div class="card"><small>이송 속도 F</small><div class="big" id="F">0<small>mm/min</small></div><div class="f" id="Ff"></div></div>
+      <div class="card"><small>NC 코드 예시</small><div class="f" id="code"></div></div>
+      <p class="note">재질별 절삭 속도는 수업용 참고값이에요. 실제 가공은 공구 카탈로그 값과 기계 상태를 먼저 확인하세요.</p>
+    </div>
+  </div>
+</main>
+<script src="../assets/common.js"></script>
+<script>
+const MAT=[['연강 (SS400, SM20C)',180],['탄소강 (SM45C)',150],['합금강 (SCM440)',130],['스테인리스 (STS304)',110],['주철 (GC250)',120],['알루미늄',300],['황동',200]];
+$('#mat').innerHTML=MAT.map((m,i)=>`<option value="${i}">${m[0]} · ${m[1]}</option>`).join('');
+let mode='lathe';
+const r=(x,d=0)=>Number.isFinite(x)?x.toLocaleString('ko-KR',{maximumFractionDigits:d}):'-';
+function preset(){$('#V').value=Math.round(MAT[$('#mat').value][1]*+$('#tool').value);calc()}
+function calc(){const D=+$('#D').value,V=+$('#V').value,f=+$('#f').value,z=+$('#z').value,mx=+$('#max').value;
+  let N=1000*V/(Math.PI*D);const lim=mx>0&&N>mx;const Nu=lim?mx:N;
+  const F=mode==='lathe'?f*Nu:f*z*Nu;
+  $('#N').innerHTML=r(Nu)+'<small>rpm</small>';$('#F').innerHTML=r(F)+'<small>mm/min</small>';
+  $('#Nf').textContent=`N = 1000 × V ÷ (π × D) = 1000 × ${V} ÷ (3.1416 × ${D}) = ${r(N)}`;
+  $('#warn').textContent=lim?`⚠ 계산값 ${r(N)}rpm이 최고 회전수를 넘어서 ${r(mx)}rpm으로 제한했어요.`:'';
+  $('#Ff').textContent=mode==='lathe'?`F = f × N = ${f} × ${r(Nu)} = ${r(F)} (선반은 보통 G99 f mm/rev로 지령)`:`F = fz × z × N = ${f} × ${z} × ${r(Nu)} = ${r(F)}`;
+  $('#code').innerHTML=mode==='lathe'
+    ?`G50 S${r(mx).replace(/,/g,'')} <span style="opacity:.6">(최고 회전수 제한)</span><br>G96 S${V} M03 <span style="opacity:.6">(절삭 속도 일정)</span><br>G99 G01 X… Z… F${f}<br><span style="opacity:.6">또는 회전수 고정: G97 S${Math.round(Nu)} M03</span>`
+    :`S${Math.round(Nu)} M03<br>G01 X… Y… F${Math.round(F)}`}
+$$('.tabs button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  $('#dl').textContent=mode==='lathe'?'공작물 지름 D (mm)':'공구(엔드밀) 지름 D (mm)';$('#fl').textContent=mode==='lathe'?'이송 f (mm/rev)':'날당 이송 fz (mm/tooth)';
+  $('#zL').hidden=mode==='lathe';$('#D').value=mode==='lathe'?40:10;$('#f').value=mode==='lathe'?0.2:0.05;$('#max').value=mode==='lathe'?3000:8000;calc()});
+$('#mat').onchange=$('#tool').onchange=preset;$$('.in input').forEach(e=>e.oninput=calc);
+calc();
+</script>
+</body>
+</html>

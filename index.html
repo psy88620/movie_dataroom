@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>나만의 자료실</title>
+<link rel="stylesheet" href="assets/common.css">
+<style>
+.hero{padding:30px 0 10px}
+.hero h2{font-size:clamp(34px,6vw,72px);letter-spacing:-.03em;margin:0 0 8px;line-height:1.05}
+.hero h2 em{font-style:normal;color:var(--ac)}
+.hero p{color:var(--mut);margin:0 0 22px;max-width:60ch}
+#q{width:min(640px,100%);font-size:18px;padding:14px 20px;border-radius:99px}
+#res{margin-top:14px;display:none;max-width:900px}
+#res.on{display:block}
+#res a{display:flex;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);text-decoration:none}
+#res a:hover{background:var(--card)}
+#res .k{font-size:12px;color:var(--mut);width:96px;flex:none}
+.corners{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:20px;margin-top:30px}
+.cn{display:flex;flex-direction:column;text-decoration:none;transition:transform .15s,border-color .15s}
+.cn:hover{transform:translateY(-3px);border-color:var(--ac)}
+.cn .pv{height:170px;background:var(--bg);display:grid;place-items:center;overflow:hidden;border-bottom:1px solid var(--line)}
+.cn .pv video{width:100%;height:100%;object-fit:cover}
+.cn .pad{display:flex;flex-direction:column;gap:4px}
+.cn h3{margin:0;font-size:20px;display:flex;justify-content:space-between;align-items:baseline}
+.cn h3 span{font-size:14px;color:var(--ac)}
+.stripes{display:grid;grid-template-rows:repeat(5,1fr);width:100%;height:100%}
+.stripes div{display:flex}.stripes i{flex:1}
+.icg{display:grid;grid-template-columns:repeat(6,40px);gap:14px;color:var(--ac)}
+.lst{width:100%;padding:16px 20px;display:flex;flex-direction:column;gap:8px}
+.lst div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.big-e{font-size:46px;display:flex;gap:18px}
+.wave{display:flex;gap:4px;align-items:center;height:80px}.wave i{width:6px;border-radius:3px;background:var(--ac)}
+.tp{display:flex;gap:10px;align-items:flex-end}.tp div{background:var(--card);border:2px solid var(--ac);border-radius:6px;display:grid;place-items:center;font-size:11px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header class="top"><h1>📦 나만의 자료실</h1><span class="sp"></span><a class="btn sm" href="https://github.com/psy88620/movie_dataroom" target="_blank">깃허브 ↗</a><button id="themeBtn">☀ / 🌙</button></header>
+<main>
+  <section class="hero">
+    <h2>모아 두고, <em>꺼내 쓰는</em><br>나만의 자료실</h2>
+    <p>모션 영상, 효과음, 색과 폰트, 프롬프트, 수업 도구, 썸네일 틀, 아이콘까지 한곳에 모았어요. 무엇이든 검색해 보세요.</p>
+    <input id="q" placeholder="🔍 예: 카운트다운, 안전, 타이머, 숏폼" autocomplete="off">
+    <div id="res" class="card"></div>
+  </section>
+  <div class="corners" id="corners"></div>
+  <h2 class="sec">이 자료실 쓰는 법</h2>
+  <ol class="how">
+    <li>각 코너에서 <b>복사·받기</b> 버튼으로 바로 가져다 쓰세요. AI에게 줄 때는 <b>AI용 복사</b>를 누르면 설명까지 함께 복사돼요.</li>
+    <li>"내 팔레트", "내 프롬프트", 명단·점수는 지금 쓰는 브라우저에 저장돼요. 모든 기기에서 보이게 하려면 깃허브의 데이터 파일(<code>data.js</code>)에 추가하세요.</li>
+    <li>새 자료를 추가하는 방법은 각 코너 맨 아래와 깃허브 README에 적어 두었어요.</li>
+  </ol>
+</main>
+<script src="assets/common.js"></script>
+<script src="motion/data.js"></script>
+<script src="sound/sounds.js"></script>
+<script src="color/data.js"></script>
+<script src="prompts/data.js"></script>
+<script src="widgets/data.js"></script>
+<script src="icons/icons.js"></script>
+<script>
+$('#themeBtn').onclick=toggleTheme;
+const TPLS=['굵은 제목','큰 숫자 랭킹','질문형','숏폼 커버','발표 표지','인용 카드'];
+const icon=i=>`<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${i.svg}</svg>`;
+const pick=(a,n)=>a.slice().sort(()=>Math.random()-.5).slice(0,n);
+const vid=pick(VIDEOS,1)[0];
+const C=[
+ {h:'motion/',e:'🎞',t:'모션 그래픽',n:VIDEOS.length+'편 + 부분 모션 '+DEMOS.length,d:'8초 완성 영상과 떼어 쓰는 모션 코드. AI에게 레퍼런스로 주기 좋아요.',pv:`<video src="motion/${vid.file}" muted autoplay loop playsinline></video>`},
+ {h:'sound/',e:'🔊',t:'효과음·배경음악',n:SOUNDS.length+'개',d:'직접 합성해 저작권 걱정 없는 효과음과 16초 루프 BGM.',pv:`<div class="wave">${Array.from({length:34},(_,i)=>`<i style="height:${12+Math.abs(Math.sin(i*.7)*Math.cos(i*.23))*66}px"></i>`).join('')}</div>`},
+ {h:'color/',e:'🎨',t:'컬러·폰트',n:PALETTES.length+'팔레트 · '+FONTS.length+'폰트',d:'색 코드·CSS·AI용 설명을 한 번에 복사. 모션 영상 팔레트도 자동으로 모여요.',pv:`<div class="stripes">${pick(PALETTES,5).map(p=>`<div>${p.colors.map(c=>`<i style="background:${c[0]}"></i>`).join('')}</div>`).join('')}</div>`},
+ {h:'prompts/',e:'💬',t:'프롬프트 모음',n:PROMPTS.length+'개',d:'[대괄호] 칸만 채우면 완성되는 수업·숏폼·디자인·웹 프롬프트.',pv:`<div class="lst">${pick(PROMPTS,4).map(p=>`<div>💬 ${p.title}</div>`).join('')}</div>`},
+ {h:'widgets/',e:'🧰',t:'수업 위젯',n:WIDGETS.length+'개',d:'타이머·발표자 뽑기·모둠·점수판·절삭 계산기, 내 수업 자료 링크.',pv:`<div class="big-e">${WIDGETS.slice(0,5).map(w=>w.emoji).join('')}</div>`},
+ {h:'thumbs/',e:'🖼',t:'썸네일·템플릿',n:TPLS.length+'개 틀',d:'유튜브 썸네일, 숏폼 커버, 발표 표지를 글자만 바꿔 PNG로.',pv:`<div class="tp"><div style="width:128px;height:72px">16:9</div><div style="width:54px;height:96px">9:16</div><div style="width:80px;height:80px">1:1</div></div>`},
+ {h:'icons/',e:'✏️',t:'아이콘·일러스트',n:ICONS.length+'아이콘 · '+ILLUSTS.length+'일러스트',d:'기계·공구·안전·수업 아이콘. 색·굵기 바꿔 SVG/PNG로.',pv:`<div class="icg">${pick(ICONS,12).map(icon).join('')}</div>`},
+];
+$('#corners').innerHTML=C.map(c=>`<a class="card cn" href="${c.h}"><div class="pv">${c.pv}</div><div class="pad"><h3>${c.e} ${c.t}<span>${c.n}</span></h3><small>${c.d}</small></div></a>`).join('');
+// 통합 검색
+const IDX=[
+ ...VIDEOS.map(v=>({k:'🎞 모션 영상',n:v.title,d:v.summary,h:'motion/#'+v.id})),
+ ...DEMOS.map(d=>({k:'🧩 부분 모션',n:d.title,d:(d.tags||[]).join(' '),h:'motion/'})),
+ ...SOUNDS.map(s=>({k:'🔊 '+(s.kind==='bgm'?'배경음악':'효과음'),n:s.name,d:s.desc+' '+s.cat,h:'sound/'})),
+ ...PALETTES.map(p=>({k:'🎨 팔레트',n:p.name,d:p.use+' '+p.tags.join(' '),h:'color/#p-'+p.id})),
+ ...FONTS.map(f=>({k:'🔤 폰트',n:f.name,d:f.use+' '+f.title[0]+' '+f.body[0],h:'color/#f-'+f.id})),
+ ...PROMPTS.map(p=>({k:'💬 프롬프트',n:p.title,d:p.cat+' '+(p.tags||[]).join(' ')+' '+p.text.slice(0,80),h:'prompts/#p-'+p.id})),
+ ...WIDGETS.map(w=>({k:'🧰 위젯',n:w.name,d:w.desc+' '+w.tags.join(' '),h:w.file?'widgets/'+w.file:w.url})),
+ ...ICONS.map(i=>({k:'✏️ 아이콘',n:i.name,d:i.cat+' '+i.id,h:'icons/#i-'+i.id})),
+ ...TPLS.map(t=>({k:'🖼 템플릿',n:t,d:'썸네일 표지',h:'thumbs/'})),
+];
+$('#q').oninput=e=>{const q=e.target.value.trim().toLowerCase();if(!q){$('#res').classList.remove('on');return}
+  const w=q.split(/\s+/),R=IDX.filter(x=>w.every(t=>(x.n+' '+x.d+' '+x.k).toLowerCase().includes(t))).slice(0,30);
+  $('#res').innerHTML=R.length?R.map(x=>`<a href="${x.h}"${x.h.startsWith('http')?' target="_blank"':''}><span class="k">${x.k}</span><span><b>${x.n}</b><br><small>${x.d.slice(0,70)}</small></span></a>`).join(''):'<p style="padding:12px 16px;margin:0;color:var(--mut)">찾는 자료가 없어요.</p>';
+  $('#res').classList.add('on')};
+</script>
+</body>
+</html>

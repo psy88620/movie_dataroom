@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>프롬프트 모음 — 나만의 자료실</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+.pc{cursor:pointer;display:flex;flex-direction:column}
+.pc .pad{flex:1;display:flex;flex-direction:column;gap:6px}
+.pc pre{margin:4px 0 0;max-height:120px;overflow:hidden;mask-image:linear-gradient(#000 60%,transparent);-webkit-mask-image:linear-gradient(#000 60%,transparent);background:none;border:0;padding:0;font:13px/1.6 inherit;color:var(--mut)}
+.pc:hover{border-color:var(--ac)}
+dialog{border:0;border-radius:16px;padding:0;background:var(--card);color:var(--fg);width:min(1000px,94vw);max-height:90vh}
+dialog::backdrop{background:#000b}
+.dl{display:grid;grid-template-columns:minmax(240px,1fr) 1.4fr;gap:0;max-height:90vh}
+.dl .l{padding:20px;border-right:1px solid var(--line);overflow:auto}
+.dl .r{padding:20px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.dl label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
+.dl input,.dl textarea{width:100%}
+.dl .out{white-space:pre-wrap;line-height:1.7;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;flex:1;font-size:14px}
+.dl .out mark{background:color-mix(in srgb,var(--ac) 25%,transparent);color:inherit;border-radius:4px;padding:0 2px}
+#q{width:min(360px,100%)}
+@media (max-width:760px){.dl{grid-template-columns:1fr}.dl .l{border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header class="top" data-title="💬 프롬프트 모음">
+  <button id="newBtn">＋ 내 프롬프트</button>
+</header>
+<main>
+  <p class="lead">잘 되는 프롬프트를 용도별로 모았어요. 카드를 누르면 <b>[대괄호]</b> 부분이 입력 칸으로 바뀌어요. 내용만 채우고 <b>복사</b>해서 AI에게 붙여넣으면 돼요.</p>
+  <div class="filter"><input id="q" placeholder="🔍 검색 (예: 숏폼, 계산기)"></div>
+  <div class="filter" id="cats"></div>
+  <div class="grid" id="list"></div>
+  <h2 class="sec">추가하는 법</h2>
+  <ol class="how">
+    <li><b>＋ 내 프롬프트</b>: 이 브라우저에 저장돼요. 다른 기기에서도 보려면 아래 방법으로 추가하세요.</li>
+    <li><code>prompts/data.js</code>에 한 덩어리 추가 → push. 채울 칸은 <code>[이름]</code>, 기본값은 <code>[이름=기본값]</code>.</li>
+  </ol>
+</main>
+<dialog id="dlg"><div class="dl">
+  <div class="l"><div class="row" style="justify-content:space-between"><b id="dt" style="font-size:18px"></b><button class="sm" id="dx">닫기 ✕</button></div><small id="dc"></small><div id="fields"></div></div>
+  <div class="r"><div class="out" id="out"></div><div class="row"><button id="cp">📋 복사</button><button id="reset" class="sm">기본값으로</button><span style="flex:1"></span><button id="del" class="sm" hidden>삭제</button></div></div>
+</div></dialog>
+<dialog id="nd" style="padding:20px;width:min(640px,94vw)">
+  <b style="font-size:18px">내 프롬프트 추가</b>
+  <label style="display:block;margin:12px 0 4px;color:var(--mut);font-size:13px">제목</label><input id="nt" style="width:100%">
+  <label style="display:block;margin:12px 0 4px;color:var(--mut);font-size:13px">분류</label><input id="nc" style="width:100%" value="내 프롬프트">
+  <label style="display:block;margin:12px 0 4px;color:var(--mut);font-size:13px">내용 — 채울 칸은 [이름] 또는 [이름=기본값]</label><textarea id="nx" rows="9" style="width:100%"></textarea>
+  <div class="row" style="margin-top:12px;justify-content:flex-end"><button id="ncancel">취소</button><button id="nsave">저장</button></div>
+</dialog>
+<script src="../assets/common.js"></script>
+<script src="data.js"></script>
+<script>
+const mine=()=>{try{return JSON.parse(localStorage.myPrompts||'[]')}catch(e){return[]}},storeMine=a=>{try{localStorage.myPrompts=JSON.stringify(a)}catch(e){}};
+const all=()=>[...mine().map(p=>({...p,mine:1})),...PROMPTS];
+let cat='전체',q='',cur=null,vals={};
+const RE=/\[([^\]=]+)(?:=([^\]]*))?\]/g;
+const fieldsOf=t=>{const m=new Map();for(const x of t.matchAll(RE))if(!m.has(x[1]))m.set(x[1],x[2]||'');return m};
+const fill=(t,v)=>t.replace(RE,(_,k,d)=>v[k]??d??'');
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function render(){const A=all(),cats=['전체',...new Set(A.map(p=>p.cat))];$('#cats').innerHTML='';
+  cats.forEach(c=>{const b=document.createElement('button');b.textContent=c+' '+A.filter(p=>c==='전체'||p.cat===c).length;b.className=c===cat?'on':'';b.onclick=()=>{cat=c;render()};$('#cats').append(b)});
+  const L=A.filter(p=>(cat==='전체'||p.cat===cat)&&(!q||(p.title+p.text+(p.tags||[]).join()).toLowerCase().includes(q)));
+  $('#list').replaceChildren(...L.map(p=>{const d=document.createElement('div');d.className='card pc';d.id='p-'+p.id;
+    d.innerHTML=`<div class="pad"><div class="row"><span class="tag">${p.cat}</span>${(p.tags||[]).map(t=>`<span class="tag">${t}</span>`).join('')}</div><b class="t">${esc(p.title)}</b><pre></pre></div>`;
+    d.querySelector('pre').textContent=fill(p.text,{});d.onclick=()=>open(p);return d}));
+  if(!L.length)$('#list').innerHTML='<p class="lead">찾는 프롬프트가 없어요.</p>'}
+function open(p){cur=p;vals={};$('#dt').textContent=p.title;$('#dc').textContent=p.cat+(p.mine?' · 내 프롬프트':'');$('#del').hidden=!p.mine;
+  const F=fieldsOf(p.text);$('#fields').innerHTML=F.size?'':'<p class="lead" style="margin-top:12px">채울 칸이 없는 프롬프트예요. 그대로 복사하세요.</p>';
+  F.forEach((d,k)=>{const long=d.length>40||/코드|글/.test(k);$('#fields').insertAdjacentHTML('beforeend',`<label>${esc(k)}</label>${long?`<textarea rows="4" data-k="${esc(k)}"></textarea>`:`<input data-k="${esc(k)}">`}`);
+    const e=$('#fields').lastElementChild;e.value=d;e.oninput=()=>{vals[k]=e.value;out()}});
+  out();$('#dlg').showModal()}
+function out(){const p=cur;$('#out').innerHTML=esc(p.text).replace(/\[([^\]=]+)(?:=([^\]]*))?\]/g,(_,k,d)=>`<mark>${esc(vals[k]??d??'')||'['+k+']'}</mark>`)}
+$('#cp').onclick=()=>copy(fill(cur.text,vals),'프롬프트를 복사했어요');
+$('#reset').onclick=()=>open(cur);$('#dx').onclick=()=>$('#dlg').close();
+$('#del').onclick=()=>{storeMine(mine().filter(x=>x.id!==cur.id));$('#dlg').close();render()};
+$('#newBtn').onclick=()=>{$('#nt').value='';$('#nx').value='';$('#nd').showModal()};
+$('#ncancel').onclick=()=>$('#nd').close();
+$('#nsave').onclick=()=>{if(!$('#nx').value.trim())return toast('내용을 써 주세요');const a=mine();a.unshift({id:'u'+Date.now(),cat:$('#nc').value||'내 프롬프트',title:$('#nt').value||'제목 없음',tags:[],text:$('#nx').value});storeMine(a);$('#nd').close();render();toast('저장했어요')};
+$('#q').oninput=e=>{q=e.target.value.trim().toLowerCase();render()};
+render();
+if(location.hash.startsWith('#p-')){const p=all().find(x=>'p-'+x.id===location.hash.slice(1));if(p)open(p)}
+</script>
+</body>
+</html>

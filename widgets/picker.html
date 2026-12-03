@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>발표자 뽑기 — 나만의 자료실</title>
+<link rel="stylesheet" href="../assets/common.css">
+<link rel="stylesheet" href="widget.css">
+<style>
+.stage{width:min(900px,94vw);min-height:min(40vh,360px);display:grid;place-items:center;border-radius:28px;background:var(--card);border:2px solid var(--line);position:relative;overflow:hidden}
+.stage .big{font-size:min(16vmin,150px);text-align:center;padding:20px}
+.stage.win{border-color:var(--ac);box-shadow:0 0 0 6px color-mix(in srgb,var(--ac) 25%,transparent)}
+.stage.win .big{color:var(--ac);animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(.6)}}
+.side{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;align-items:flex-start}
+.done{max-width:520px;display:flex;flex-wrap:wrap;gap:6px}
+.done span{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:2px 12px;color:var(--mut);text-decoration:line-through}
+details{color:var(--mut)}
+</style>
+</head>
+<body>
+<header class="top" data-title="🎲 발표자 뽑기"><a class="btn sm" href="./">수업 위젯 목록</a></header>
+<main class="w">
+  <div class="stage" id="stage"><div class="big" id="name">누가 될까?</div></div>
+  <div class="ctl"><button class="main" id="go">🎲 뽑기</button><button id="reset">↺ 다시 처음부터</button><label class="btn"><input type="checkbox" id="norep" checked> 뽑힌 사람 빼기</label><button id="snd">🔊 소리 켜짐</button></div>
+  <div class="side">
+    <details open><summary>명단 (줄마다 한 명, 이 브라우저에 저장)</summary><textarea class="names" id="names"></textarea><br><small id="cnt"></small></details>
+    <div><small>뽑힌 사람</small><div class="done" id="done"></div></div>
+  </div>
+</main>
+<button class="fsbtn" id="fs">⛶ 전체 화면</button>
+<script src="../assets/common.js"></script>
+<script>
+const K='pickerNames',KD='pickerDone';let snd=true,busy=false;
+const get=k=>{try{return localStorage[k]}catch(e){return null}},put=(k,v)=>{try{localStorage[k]=v}catch(e){}};
+$('#names').value=get(K)||Array.from({length:24},(_,i)=>`${i+1}번`).join('\n');
+let done=JSON.parse(get(KD)||'[]');
+const list=()=>$('#names').value.split('\n').map(s=>s.trim()).filter(Boolean);
+const pool=()=>{const L=list();return $('#norep').checked?L.filter(n=>!done.includes(n)):L};
+function info(){$('#cnt').textContent=`전체 ${list().length}명 · 남은 사람 ${pool().length}명`;$('#done').innerHTML=done.map(n=>`<span>${n}</span>`).join('')||'<small>아직 없어요</small>'}
+const S=f=>{const a=new Audio('../sound/files/'+f);return()=>{if(snd){a.currentTime=0;a.play().catch(()=>{})}}};
+const tick=S('sfx_click.mp3'),roll=S('sfx_drumroll.mp3'),win=S('sfx_tada.mp3');
+$('#go').onclick=async()=>{if(busy)return;const P=pool();if(!P.length){$('#name').textContent='모두 뽑았어요!';return}
+  busy=true;$('#stage').classList.remove('win');const pick=P[Math.floor(Math.random()*P.length)];let d=40;
+  for(let i=0;i<22;i++){$('#name').textContent=P[Math.floor(Math.random()*P.length)];tick();await new Promise(r=>setTimeout(r,d));d*=1.13}
+  $('#name').textContent=pick;$('#stage').classList.add('win');win();
+  if($('#norep').checked){done.push(pick);put(KD,JSON.stringify(done))}info();busy=false};
+$('#reset').onclick=()=>{done=[];put(KD,'[]');$('#name').textContent='누가 될까?';$('#stage').classList.remove('win');info()};
+$('#names').oninput=()=>{put(K,$('#names').value);info()};$('#norep').onchange=info;
+$('#snd').onclick=()=>{snd=!snd;$('#snd').textContent=snd?'🔊 소리 켜짐':'🔇 소리 꺼짐'};
+$('#fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
+addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA')return;if(e.code==='Space'||e.code==='Enter'){e.preventDefault();$('#go').click()}});
+info();
+</script>
+</body>
+</html>

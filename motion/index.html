@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>모션그래픽 레퍼런스</title>
+<style>
+:root{--bg:#0d0d12;--fg:#f2f2f5;--mut:#8b8b99;--card:#171720;--line:#262633;--ac:#7c5cff}
+:root[data-t=light]{--bg:#f4f1ea;--fg:#16161a;--mut:#6d6a63;--card:#fff;--line:#ddd8cc;--ac:#ff5a36}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,'Malgun Gothic',sans-serif;transition:background .3s}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:18px 32px;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+h1{font-size:20px;margin:0 12px 0 0}
+.tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px;margin-right:auto}
+.tabs button{border:0;background:none}.tabs button.on{background:var(--ac);color:#fff}
+button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:5px 14px;cursor:pointer}
+button.on,button:hover{background:var(--ac);border-color:var(--ac);color:#fff}
+main{padding:28px 32px 120px;max-width:1500px;margin:auto}
+h2{font-size:13px;letter-spacing:.12em;color:var(--mut);margin:32px 0 14px}
+.hero h2{font-size:clamp(30px,5vw,64px);color:var(--fg);letter-spacing:-.02em;margin:8px 0 6px}
+.hero p{color:var(--mut);margin:0 0 18px}
+.stage{aspect-ratio:16/9;max-height:70vh;margin:auto;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000}
+.stage video{width:100%;height:100%;display:block;object-fit:contain}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font:13px ui-monospace,monospace;color:var(--mut);margin-top:10px}
+.bar b{color:var(--fg)}.bar .sp{flex:1}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin:26px 0}
+.stats div{border-top:2px solid var(--ac);padding-top:8px;color:var(--mut)}.stats b{display:block;font-size:32px;color:var(--fg)}
+.filter{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 16px}.filter small{color:var(--mut);margin-right:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+.card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.card.selected{outline:3px solid var(--ac);outline-offset:-3px}
+.media{aspect-ratio:16/9;background:#000;display:block;width:100%;overflow:hidden;cursor:pointer}
+.media>*{width:100%;height:100%;border:0;object-fit:cover;display:block;pointer-events:none}
+.info{padding:12px 16px 6px}.info b{display:block}.info small{color:var(--mut)}
+.links{display:flex;gap:4px;flex-wrap:wrap;padding:2px 16px 8px;font-size:12px;color:var(--mut);align-items:center}
+.links button,.chips button{padding:1px 9px;font-size:12px;border-radius:8px}
+.act{display:flex;gap:6px;padding:4px 16px 14px;flex-wrap:wrap}.act button{padding:3px 10px;font-size:12px}
+.sel{position:absolute;top:10px;left:10px;z-index:2;width:30px;height:30px;border-radius:9px;background:#000a;border:2px solid #fff;display:grid;place-items:center;cursor:pointer;color:#fff;font-weight:900}
+.sel input{display:none}.card.selected .sel{background:var(--ac);border-color:var(--ac)}.card.selected .sel::after{content:'✓'}
+.badge{position:absolute;top:10px;right:10px;background:#000a;color:#fff;border-radius:99px;padding:2px 10px;font-size:12px;z-index:2}
+#selbar{position:fixed;left:50%;bottom:20px;transform:translate(-50%,160%);transition:.3s;z-index:20;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;
+  background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px 16px;box-shadow:0 12px 40px #0006;max-width:94vw}
+#selbar.on{transform:translate(-50%,0)}#selbar b{margin-right:6px}
+#toast{position:fixed;left:50%;top:84px;transform:translate(-50%,-30px);opacity:0;transition:.25s;background:var(--ac);color:#fff;padding:10px 20px;border-radius:99px;z-index:50;pointer-events:none;font-weight:700}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+dialog{border:0;border-radius:14px;padding:16px;background:var(--card);color:var(--fg);width:min(1100px,94vw)}
+dialog::backdrop{background:#000c}
+.lb .top{display:flex;gap:8px;align-items:center;margin-bottom:10px}.lb .top b{flex:1}
+.lb .view{aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden}.lb .view>*{width:100%;height:100%;border:0;display:block}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:13px;color:var(--mut)}
+.lb .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.lb pre{margin:10px 0 0;max-height:150px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;white-space:pre-wrap}
+.home{color:var(--mut);text-decoration:none;font-weight:700;margin-right:4px}.home:hover{color:var(--ac)}
+#how{color:var(--mut);max-width:80ch;line-height:1.9}
+</style>
+</head>
+<body>
+<header>
+  <a href="../" class="home" title="자료실 처음으로">← 자료실</a><h1>🎞 모션 레퍼런스</h1>
+  <div class="tabs"><button data-v="full">🎬 완성 레퍼런스</button><button data-v="part">🧩 부분 모션</button></div>
+  <button id="catalog" title="전체 목록 문서 링크 — AI에게 한 번에 전달">📚 카탈로그 링크</button>
+  <button id="theme">☀ / 🌙</button>
+</header>
+<main>
+  <section class="hero" id="hero">
+    <h2>쇼릴</h2>
+    <p>완성 레퍼런스만 이어서 재생합니다. 카드 왼쪽 위를 체크하면 아래 바에서 한꺼번에 AI용 복사·링크 복사·다운로드.</p>
+    <div class="stage" id="stage"></div>
+    <div class="bar"><button id="prev">← 이전 편</button><span id="cnt"></span><span class="sp"></span><span id="tc">00:00:00:00</span><button id="snd">🔇 소리 켜기</button><button id="next">다음 편 →</button></div>
+    <div class="stats" id="stats"></div>
+  </section>
+  <h2 id="ttl"></h2>
+  <div class="filter" id="filter"></div>
+  <div class="grid" id="wall"></div>
+  <h2>쓰는 법</h2>
+  <ol id="how">
+    <li><b>완성 레퍼런스</b>는 8초 완성 영상(배경음 포함), <b>부분 모션</b>은 떼어 쓰는 코드 조각입니다. 완성 영상에 쓰인 모션은 서로 링크로 이어져 있어요.</li>
+    <li><b>AI용 복사</b>: 요약·컬러·타임라인·모션 규칙을 복사합니다. AI 대화창에 붙여넣고 "내 ○○에 맞게 이 레퍼런스로 만들어줘".</li>
+    <li><b>코드까지</b>: 위 내용과 구현 코드 전체를 복사합니다. <b>링크 복사</b>: AI가 열어 읽는 스펙 문서(.md) 주소를 복사합니다.</li>
+    <li><b>다운로드</b>: 영상(mp4)과 스펙(.md)을 받습니다. 여러 개를 체크하면 한 번에 받습니다.</li>
+    <li>추가: <code>data.js</code> 수정 → <code>node tools/build.js</code> → (영상) <code>python tools/render.py 이름</code> → <code>python tools/music.py 이름</code> → push.</li>
+  </ol>
+</main>
+<div id="selbar"><b id="selcnt"></b><button data-b="ai">AI용 복사</button><button data-b="full">코드까지</button><button data-b="link">링크 복사</button><button data-b="mp4">mp4 받기</button><button data-b="md">스펙(.md) 받기</button><button data-b="all">보이는 것 전체 선택</button><button data-b="clr">해제</button></div>
+<div id="toast"></div>
+<dialog id="dlg" class="lb">
+  <div class="top"><b id="lt"></b><button id="lp">← 이전</button><button id="ln">다음 →</button><button id="lc">닫기 ✕</button></div>
+  <div class="view" id="lv"></div>
+  <div class="chips" id="lchips"></div>
+  <div class="acts"><button data-l="ai">AI용 복사</button><button data-l="full">코드까지</button><button data-l="link">링크 복사</button><button data-l="mp4">mp4 받기</button><button data-l="md">스펙 받기</button></div>
+  <pre id="lpre"></pre>
+</dialog>
+
+<script src="data.js?v=mx7l8knv"></script>
+<script src="specs.js?v=mx7l8knv"></script>
+<script>
+const $=s=>document.querySelector(s), pad=n=>String(n).padStart(2,'0');
+const esc=t=>t.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+const doc=c=>`<!DOCTYPE html><style>:root{${document.documentElement.dataset.t==='light'
+  ?'--bg:#f4f1ea;--fg:#16161a;--ac:#ff5a36':'--bg:#0d0d12;--fg:#f2f2f5;--ac:#7c5cff'}}
+body{margin:0;height:100vh;display:grid;place-items:center;background:var(--bg);overflow:hidden}</style>${c}`;
+const FULL=VIDEOS.map(v=>({...v,kind:'v'})), PART=DEMOS.map(d=>({...d,kind:'d'}));
+const ALL=Object.fromEntries([...FULL,...PART].map(x=>[x.id,{...x,url:PUBLIC+'specs/'+x.id+'.md'}]));
+const CATS={full:[...new Set(FULL.map(x=>x.cat))],part:[...new Set(PART.map(x=>x.cat))]};
+let view=localStorage.view||'full', cat={full:'',part:''}, sel=new Set(), lbL=[], cur=0, hero=0, sound=false;
+const listOf=v=>(v==='full'?FULL:PART).filter(x=>!cat[v]||x.cat===cat[v]).map(x=>ALL[x.id]);
+
+const thumb=x=>x.kind==='v'?`<video src="${x.file}#t=3" muted playsinline preload="metadata"></video>`:`<iframe srcdoc="${esc(doc(x.code))}" loading="lazy"></iframe>`;
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),1800)};
+async function copy(txt,msg){try{await navigator.clipboard.writeText(txt)}catch{const a=document.createElement('textarea');a.value=txt;document.body.append(a);a.select();document.execCommand('copy');a.remove()}toast(msg)}
+function save(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+async function act(kind,items){
+  if(!items.length)return toast('선택된 항목이 없어요');
+  const n=items.length,SEP='\n\n---\n\n';
+  if(kind==='ai')copy(items.map(x=>SPEC[x.id].brief).join(SEP),`AI용 텍스트 ${n}개 복사됨`);
+  if(kind==='full')copy(items.map(x=>SPEC[x.id].full).join(SEP),`코드 포함 ${n}개 복사됨`);
+  if(kind==='link')copy(items.map(x=>`${x.title}: ${x.url}`).join('\n'),`링크 ${n}개 복사됨`);
+  if(kind==='md'){save(n>1?'motion-refs-selected.md':items[0].id+'.md',new Blob([items.map(x=>SPEC[x.id].full).join(SEP)],{type:'text/markdown'}));toast(`스펙 ${n}개 저장`)}
+  if(kind==='mp4'){const v=items.filter(x=>x.kind==='v');if(!v.length)return toast('부분 모션은 영상이 없어요 — 스펙으로 받기');
+    for(const x of v){const a=document.createElement('a');a.href=x.file;a.download=x.id+'.mp4';a.click();await new Promise(r=>setTimeout(r,500))}toast(`mp4 ${v.length}개 받는 중`)}}
+function selbar(){$('#selbar').classList.toggle('on',sel.size>0);$('#selcnt').textContent=sel.size+'개 선택'}
+// 연결 칩: 완성 → 쓰인 부분 모션 / 부분 → 쓰인 완성 레퍼런스
+const rel=x=>x.kind==='v'?x.uses:x.used;
+function chips(el,x,label,max=99){const r=rel(x);el.innerHTML=r.length?`<span>${label}</span>`:'';
+  if(r.length>max)setTimeout(()=>el.insertAdjacentHTML('beforeend',`<span>외 ${r.length-max}편</span>`));
+  r.slice(0,max).forEach(id=>{const b=document.createElement('button');b.textContent=ALL[id].title;b.onclick=e=>{e.stopPropagation();openItem(id)};el.append(b)})}
+
+/* 쇼릴: 완성 레퍼런스만, 끝나면 다음 편 */
+function showHero(){
+  const l=listOf('full');if(!l.length)return;hero=(hero+l.length)%l.length;const x=l[hero];
+  $('#stage').innerHTML=`<video src="${x.file}" playsinline autoplay ${sound?'':'muted'}></video>`;
+  const v=$('#stage video');v.onended=()=>{hero++;showHero()};v.play().catch(()=>{});
+  $('#cnt').innerHTML=`<b>REEL ${pad(hero+1)}</b> / ${pad(l.length)} · ${x.title} <small>(${x.cat} › ${x.sub})</small>`;
+}
+setInterval(()=>{const v=$('#stage video');if(!v)return;const t=v.currentTime;$('#tc').textContent=`00:00:${pad(Math.floor(t))}:${pad(Math.floor(t*30)%30)}`},66);
+
+function render(){
+  const l=listOf(view);
+  document.querySelectorAll('.tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.v===view);b.textContent=(b.dataset.v==='full'?`🎬 완성 레퍼런스 ${FULL.length}`:`🧩 부분 모션 ${PART.length}`)});
+  $('#hero').style.display=view==='full'?'':'none';
+  $('#stats').innerHTML=`<div><b>${FULL.length}</b>완성 레퍼런스</div><div><b>${PART.length}</b>부분 모션</div><div><b>${PART.filter(d=>d.used.length).length}</b>완성 영상에 쓰인 모션</div><div><b>8초</b>1080p · 30fps · 배경음</div>`;
+  $('#ttl').textContent=view==='full'?'완성 레퍼런스 — 호버하면 미리보기, 클릭하면 크게':'부분 모션 — 그대로 복사해서 쓰는 코드 조각';
+  $('#filter').innerHTML='<small>분류</small>';
+  ['',...CATS[view]].forEach(c=>{const b=document.createElement('button');b.textContent=(c||'전체')+' '+(view==='full'?FULL:PART).filter(x=>!c||x.cat===c).length;
+    b.className=cat[view]===c?'on':'';b.onclick=()=>{cat[view]=c;hero=0;render();if(view==='full')showHero()};$('#filter').append(b)});
+  $('#wall').innerHTML='';
+  l.forEach((x,i)=>{
+    const c=document.createElement('div');c.className='card'+(sel.has(x.id)?' selected':'');
+    c.innerHTML=`<label class="sel"><input type="checkbox" ${sel.has(x.id)?'checked':''}></label><span class="badge">${x.kind==='v'?x.sub:x.cat}</span>
+      <div class="media">${thumb(x)}</div><div class="info"><b>${x.title}</b><small>${x.kind==='v'?x.cat+' · '+x.tone+' · 쓰인 모션 '+x.uses.length+'개':(x.used.length?'완성 영상 '+x.used.length+'편에 쓰임':'단독 샘플')}</small></div>
+      <div class="links"></div>
+      <div class="act"><button data-a="ai">AI용 복사</button><button data-a="link">링크 복사</button><button data-a="${x.kind==='v'?'mp4':'md'}">다운로드</button></div>`;
+    if(x.kind==='d')chips(c.querySelector('.links'),x,'쓰인 곳',3);
+    c.querySelector('.sel input').onchange=e=>{e.target.checked?sel.add(x.id):sel.delete(x.id);c.classList.toggle('selected',e.target.checked);selbar()};
+    c.querySelectorAll('.act button').forEach(b=>b.onclick=()=>act(b.dataset.a,[x]));
+    const m=c.querySelector('.media'),v=c.querySelector('video');
+    if(v){m.onmouseenter=()=>v.play();m.onmouseleave=()=>{v.pause();v.currentTime=3}}
+    m.onclick=()=>open(l,i);
+    $('#wall').append(c);
+  });
+}
+function open(list,i){
+  lbL=list;cur=(i+list.length)%list.length;const x=list[cur];
+  $('#lt').textContent=`${pad(cur+1)}/${pad(list.length)} · ${x.title}`;
+  $('#lv').innerHTML=x.kind==='v'?`<video src="${x.file}" controls autoplay loop playsinline></video>`:`<iframe srcdoc="${esc(doc(x.code))}"></iframe>`;
+  chips($('#lchips'),x,x.kind==='v'?'쓰인 부분 모션:':'쓰인 완성 레퍼런스:');
+  $('#lpre').textContent=SPEC[x.id].brief;
+  if(!$('#dlg').open)$('#dlg').showModal();
+}
+function openItem(id){const x=ALL[id],l=x.kind==='v'?FULL.map(y=>ALL[y.id]):PART.map(y=>ALL[y.id]);open(l,l.findIndex(y=>y.id===id))}
+function closeLb(){$('#dlg').close();$('#lv').innerHTML=''}
+
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{view=localStorage.view=b.dataset.v;render();if(view==='full')showHero();else $('#stage').innerHTML=''});
+$('#theme').onclick=()=>{const r=document.documentElement;r.dataset.t=r.dataset.t==='light'?'dark':'light';localStorage.t=r.dataset.t;render()};
+$('#prev').onclick=()=>{hero--;showHero()};$('#next').onclick=()=>{hero++;showHero()};
+$('#snd').onclick=()=>{sound=!sound;$('#snd').textContent=sound?'🔊 소리 끄기':'🔇 소리 켜기';const v=$('#stage video');if(v){v.muted=!sound;v.play().catch(()=>{})}};
+$('#lp').onclick=()=>open(lbL,cur-1);$('#ln').onclick=()=>open(lbL,cur+1);$('#lc').onclick=closeLb;
+$('#dlg').onclick=e=>{if(e.target===e.currentTarget)closeLb()};
+$('#dlg').addEventListener('close',()=>{$('#lv').innerHTML=''});
+$('#dlg').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')open(lbL,cur-1);if(e.key==='ArrowRight')open(lbL,cur+1)});
+document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>act(b.dataset.l,[lbL[cur]]));
+document.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const k=b.dataset.b;
+  if(k==='all'){listOf(view).forEach(x=>sel.add(x.id));render()}else if(k==='clr'){sel.clear();render()}else act(k,[...sel].map(id=>ALL[id]));selbar()});
+$('#catalog').onclick=()=>copy(PUBLIC+'specs/index.md','카탈로그 링크 복사됨 — AI에게 주소만 주세요');
+document.documentElement.dataset.t=localStorage.t||'dark';
+render();selbar();if(view==='full')showHero();
+// 자료실 검색에서 #영상id 로 들어오면 그 항목을 바로 열기
+if(location.hash.length>1&&ALL[location.hash.slice(1)]){const id=location.hash.slice(1),L=[...FULL,...PART].map(x=>ALL[x.id]);open(L,L.findIndex(x=>x.id===id))}
+</script>
+</body>
+</html>

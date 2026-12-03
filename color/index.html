@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>컬러·폰트 — 나만의 자료실</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+.tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px}
+.tabs button{border:0;background:none}.tabs button.on{background:var(--ac);color:#fff}
+.pal .prev{height:150px;padding:18px 20px;display:flex;flex-direction:column;justify-content:space-between}
+.pal .prev b{font-size:26px;line-height:1.15;letter-spacing:-.02em}
+.pal .prev span{display:inline-block;border-radius:99px;padding:4px 14px;font-weight:800;font-size:13px;width:max-content}
+.sw{display:flex;height:46px}
+.sw i{flex:1;cursor:pointer;position:relative;transition:flex .2s}
+.sw i:hover{flex:1.6}
+.sw i:hover::after{content:attr(data-h);position:absolute;inset:auto 0 4px;text-align:center;font:700 11px ui-monospace,monospace;color:#fff;text-shadow:0 0 4px #000}
+.fontcard .sample{padding:22px 22px 10px;min-height:190px}
+.fontcard .sample h3{margin:0 0 10px;font-size:40px;line-height:1.2;letter-spacing:-.01em}
+.fontcard .sample p{margin:0;font-size:17px;line-height:1.7;color:var(--mut)}
+#sampleTxt{width:min(520px,100%)}
+.mk{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mk input[type=color]{width:46px;height:38px;padding:2px;border-radius:8px}
+.del{position:absolute;top:8px;right:8px}
+</style>
+</head>
+<body>
+<header class="top" data-title="🎨 컬러·폰트">
+  <div class="tabs"><button data-v="pal" class="on">🎨 팔레트</button><button data-v="font">🔤 폰트 조합</button></div>
+</header>
+<main>
+  <section id="pal">
+    <p class="lead">색 띠를 누르면 색 코드가 복사돼요. <b>CSS 변수 복사</b>는 웹페이지에 바로 붙여 쓰는 코드, <b>AI용 복사</b>는 "이 색으로 만들어줘"라고 AI에게 줄 설명이에요.</p>
+    <div class="filter" id="pf"></div>
+    <div class="grid" id="plist"></div>
+    <h2 class="sec">🎞 모션 영상에 쓰인 팔레트</h2>
+    <p class="lead">모션 레퍼런스 영상 팔레트를 자동으로 모았어요. 영상이 추가되면 여기에도 저절로 늘어나요.</p>
+    <div class="grid" id="mlist"></div>
+    <h2 class="sec">➕ 내 팔레트 만들기 <small style="text-transform:none;letter-spacing:0">(이 브라우저에만 저장)</small></h2>
+    <div class="card pad mk" id="maker">
+      <input id="mkName" placeholder="팔레트 이름" style="width:180px">
+      <span id="mkColors" class="mk"></span>
+      <button id="mkAdd" class="sm">＋ 색 추가</button>
+      <button id="mkSave">저장</button>
+    </div>
+    <div class="grid" id="ulist" style="margin-top:18px"></div>
+  </section>
+  <section id="font" hidden>
+    <p class="lead">제목용·본문용 폰트를 짝지어 두었어요. 모두 무료 폰트예요. 아래 칸에 글자를 쓰면 미리보기가 바뀌고, <b>CSS 복사</b>를 누르면 웹페이지용 코드가 복사돼요.</p>
+    <div class="filter"><input id="sampleTxt" value="반드시 알아야 할 상식 3가지" placeholder="미리 볼 문장"></div>
+    <div class="grid" id="flist"></div>
+  </section>
+</main>
+<script src="../assets/common.js"></script>
+<script src="data.js"></script>
+<script src="../motion/data.js"></script>
+<script>
+const show=v=>{$$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('#pal').hidden=v!=='pal';$('#font').hidden=v!=='font';history.replaceState(null,'','#'+v)};
+$$('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+const lum=h=>{const n=parseInt(h.slice(1),16),c=[n>>16,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+const ink=h=>lum(h)>.45?'#111':'#fff';
+const cssVars=p=>`:root{\n${p.colors.map(([h,n],i)=>`  --${['bg','fg','ac','c4','c5','c6','c7'][i]}:${h}; /* ${n} */`).join('\n')}\n}`;
+const aiText=p=>`컬러 팔레트 "${p.name}"을(를) 써줘.\n${p.colors.map(([h,n])=>`- ${h} ${n}`).join('\n')}${p.use?`\n어울리는 곳: ${p.use}`:''}`;
+function palCard(p,del){const [bg,fg,ac]=p.colors.map(c=>c[0]);const d=document.createElement('div');d.className='card pal';d.id='p-'+p.id;
+  d.innerHTML=`<div class="prev" style="background:${bg};color:${fg||ink(bg)}"><b>${p.name}</b><span style="background:${ac||fg};color:${ink(ac||fg)}">${p.use?p.use.split(',')[0]:'미리보기'}</span></div>
+  <div class="sw">${p.colors.map(([h,n])=>`<i style="background:${h}" data-h="${h}" title="${n} ${h}"></i>`).join('')}</div>
+  <div class="pad"><div class="row">${(p.tags||[]).map(t=>`<span class="tag">${t}</span>`).join('')}</div>
+  <small>${p.colors.map(([h,n])=>n).join(' · ')}</small>
+  <div class="row" style="margin-top:8px"><button class="sm" data-a="css">CSS 변수 복사</button><button class="sm" data-a="ai">AI용 복사</button><button class="sm" data-a="hex">색 코드만</button></div></div>`;
+  d.querySelectorAll('.sw i').forEach(i=>i.onclick=()=>copy(i.dataset.h,i.dataset.h+' 복사'));
+  d.querySelector('[data-a=css]').onclick=()=>copy(cssVars(p),'CSS 변수를 복사했어요');
+  d.querySelector('[data-a=ai]').onclick=()=>copy(aiText(p),'AI용 설명을 복사했어요');
+  d.querySelector('[data-a=hex]').onclick=()=>copy(p.colors.map(c=>c[0]).join(', '));
+  if(del){const b=document.createElement('button');b.className='sm del';b.textContent='삭제';b.onclick=del;d.append(b)}
+  return d}
+let ptag='전체';
+function renderPal(){const tags=['전체',...new Set(PALETTES.flatMap(p=>p.tags))];$('#pf').innerHTML='';
+  tags.forEach(t=>{const b=document.createElement('button');b.textContent=t;b.className=t===ptag?'on':'';b.onclick=()=>{ptag=t;renderPal()};$('#pf').append(b)});
+  $('#plist').replaceChildren(...PALETTES.filter(p=>ptag==='전체'||p.tags.includes(ptag)).map(p=>palCard(p)))}
+// 모션 영상 팔레트: '#0b0c10 배경' 형태 문자열에서 색만 뽑기
+const MOTION_PAL=(typeof VIDEOS!=='undefined'?VIDEOS:[]).map(v=>({id:'m-'+v.id,name:v.title,tags:[v.tone,v.sub],use:v.use,
+  colors:v.palette.flatMap(s=>{const hs=s.match(/#[0-9a-fA-F]{6}/g)||[],n=s.replace(/#[0-9a-fA-F]{6}/g,'').replace(/[·\s]+/g,' ').trim();return hs.map(h=>[h,n||h])}).slice(0,6)})).filter(p=>p.colors.length>=3);
+$('#mlist').replaceChildren(...MOTION_PAL.map(p=>{const c=palCard(p);c.querySelector('.pad').insertAdjacentHTML('beforeend',`<div style="margin-top:8px"><a class="btn sm" href="../motion/#${p.id.slice(2)}">🎞 영상 보기</a></div>`);return c}));
+// 내 팔레트
+const load=()=>{try{return JSON.parse(localStorage.myPalettes||'[]')}catch(e){return[]}},store=a=>{try{localStorage.myPalettes=JSON.stringify(a)}catch(e){toast('저장할 수 없는 환경이에요')}};
+let mk=['#0d0d12','#f2f2f5','#7c5cff'];
+function renderMaker(){$('#mkColors').innerHTML=mk.map((h,i)=>`<input type="color" value="${h}" data-i="${i}">`).join('');$$('#mkColors input').forEach(e=>e.oninput=()=>mk[e.dataset.i]=e.value)}
+$('#mkAdd').onclick=()=>{if(mk.length<7){mk.push('#888888');renderMaker()}};
+$('#mkSave').onclick=()=>{const a=load(),names=['배경','글자','강조','보조1','보조2','보조3','보조4'];a.unshift({id:'u'+Date.now(),name:$('#mkName').value||'내 팔레트',tags:['내 팔레트'],colors:mk.map((h,i)=>[h,names[i]])});store(a);renderUser();toast('저장했어요')};
+function renderUser(){const a=load();$('#ulist').replaceChildren(...a.map(p=>palCard(p,()=>{store(load().filter(x=>x.id!==p.id));renderUser()})))}
+// 폰트
+const loaded=new Set();function need(pairs){fontCss(pairs).forEach(u=>{if(loaded.has(u))return;loaded.add(u);const l=document.createElement('link');l.rel='stylesheet';l.href=u;document.head.append(l)})}
+FONTS.forEach(f=>need([f.title,f.body]));
+const fam=n=>`'${n}', 'Malgun Gothic', sans-serif`;
+function renderFont(){const s=$('#sampleTxt').value||'미리 볼 문장';
+  $('#flist').replaceChildren(...FONTS.map(f=>{const d=document.createElement('div');d.className='card fontcard';d.id='f-'+f.id;
+    d.innerHTML=`<div class="sample"><h3 style="font-family:${fam(f.title[0])};font-weight:${f.title[1]}"></h3><p style="font-family:${fam(f.body[0])};font-weight:${f.body[1]}">본문은 이렇게 보여요. 긴 문장도 편하게 읽히는지 확인해 보세요. 0123456789 ABC abc</p></div>
+    <div class="pad"><b class="t">${f.name}</b><small>제목 ${f.title[0]} ${f.title[1]} · 본문 ${f.body[0]}</small><br><small>${f.use}</small>
+    <div class="row" style="margin-top:8px"><button class="sm" data-a="css">CSS 복사</button><button class="sm" data-a="ai">AI용 복사</button></div></div>`;
+    d.querySelector('h3').textContent=s;
+    d.querySelector('[data-a=css]').onclick=()=>copy(fontCss([f.title,f.body]).map(u=>`<link rel="stylesheet" href="${u}">`).join('\n')+`\n<style>\n  h1,h2,h3{font-family:${fam(f.title[0])};font-weight:${f.title[1]}}\n  body{font-family:${fam(f.body[0])};font-weight:${f.body[1]}}\n</style>`,'CSS를 복사했어요');
+    d.querySelector('[data-a=ai]').onclick=()=>copy(`폰트는 제목 "${f.title[0]}"(굵기 ${f.title[1]}), 본문 "${f.body[0]}"(굵기 ${f.body[1]})를 써줘. 둘 다 무료 웹폰트야.`,'AI용 설명을 복사했어요');
+    return d}))}
+$('#sampleTxt').oninput=renderFont;
+renderPal();renderMaker();renderUser();renderFont();
+if(location.hash==='#font'||location.hash.startsWith('#f-'))show('font');
+if(location.hash.length>3)setTimeout(()=>{const e=document.getElementById(location.hash.slice(1));if(e){e.scrollIntoView({block:'center'});e.style.outline='3px solid var(--ac)'}},300);
+</script>
+</body>
+</html>

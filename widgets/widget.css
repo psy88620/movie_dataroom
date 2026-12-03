@@ -1,0 +1,9 @@
+/* 위젯 공통: 프로젝터에서 잘 보이게 크게 */
+body{min-height:100vh;display:flex;flex-direction:column}
+main.w{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;max-width:none;width:100%}
+.big{font-weight:900;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.ctl button{font-size:18px;padding:10px 22px}
+.ctl button.main{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:800}
+textarea.names{width:min(520px,92vw);min-height:180px;font-size:16px}
+.fsbtn{position:fixed;right:16px;bottom:16px}

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>모둠 나누기 — 나만의 자료실</title>
+<link rel="stylesheet" href="../assets/common.css">
+<link rel="stylesheet" href="widget.css">
+<style>
+main.w{justify-content:flex-start}
+.opts{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;font-size:18px}
+.opts input[type=number]{width:80px;font-size:18px}
+.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;width:min(1400px,96vw)}
+.team{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;animation:in .4s both}
+.team h3{margin:0 0 8px;font-size:24px}
+.team li{font-size:22px;line-height:1.6}
+@keyframes in{from{opacity:0;transform:translateY(16px)}}
+</style>
+</head>
+<body>
+<header class="top" data-title="👥 모둠 나누기"><a class="btn sm" href="./">수업 위젯 목록</a></header>
+<main class="w">
+  <div class="opts">
+    <select id="mode"><option value="n">모둠 수</option><option value="s">모둠당 인원</option></select>
+    <input type="number" id="num" value="4" min="1" max="30">
+    <button class="main" id="go" style="font-size:18px;padding:10px 22px;background:var(--ac);color:#fff;border-color:var(--ac)">🔀 나누기</button>
+    <button id="cp">📋 결과 복사</button>
+  </div>
+  <div class="teams" id="teams"></div>
+  <details><summary>명단 (줄마다 한 명 · 발표자 뽑기와 같은 명단을 써요)</summary><textarea class="names" id="names"></textarea></details>
+</main>
+<button class="fsbtn" id="fs">⛶ 전체 화면</button>
+<script src="../assets/common.js"></script>
+<script>
+const K='pickerNames';const get=k=>{try{return localStorage[k]}catch(e){return null}},put=(k,v)=>{try{localStorage[k]=v}catch(e){}};
+$('#names').value=get(K)||Array.from({length:24},(_,i)=>`${i+1}번`).join('\n');$('#names').oninput=()=>put(K,$('#names').value);
+let res=[];const COLORS=['#ff6b6b','#4dabf7','#51cf66','#fcc419','#cc5de8','#ff922b','#20c997','#748ffc'];
+$('#go').onclick=()=>{const L=$('#names').value.split('\n').map(s=>s.trim()).filter(Boolean);for(let i=L.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[L[i],L[j]]=[L[j],L[i]]}
+  const v=Math.max(1,+$('#num').value||1),n=$('#mode').value==='n'?Math.min(v,L.length):Math.ceil(L.length/v);res=Array.from({length:n},()=>[]);L.forEach((x,i)=>res[i%n].push(x));
+  $('#teams').innerHTML=res.map((t,i)=>`<div class="team" style="animation-delay:${i*.08}s;border-top:6px solid ${COLORS[i%8]}"><h3>${i+1}모둠 <small>${t.length}명</small></h3><ol>${t.map(x=>`<li>${x}</li>`).join('')}</ol></div>`).join('')};
+$('#cp').onclick=()=>res.length?copy(res.map((t,i)=>`${i+1}모둠: ${t.join(', ')}`).join('\n'),'결과를 복사했어요'):toast('먼저 나눠 주세요');
+$('#fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
+</script>
+</body>
+</html>

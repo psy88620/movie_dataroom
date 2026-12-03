@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>모둠 점수판 — 나만의 자료실</title>
+<link rel="stylesheet" href="../assets/common.css">
+<link rel="stylesheet" href="widget.css">
+<style>
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;width:min(1500px,96vw)}
+.tm{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:18px;text-align:center;position:relative}
+.tm.top{border-color:#fcc419;box-shadow:0 0 0 6px #fcc41933}
+.tm.top::before{content:'👑';position:absolute;top:-22px;left:50%;transform:translateX(-50%);font-size:34px}
+.tm input{font-size:22px;font-weight:800;text-align:center;border:0;background:none;width:100%}
+.tm .big{font-size:min(14vmin,120px);margin:10px 0}
+.tm .row{justify-content:center}
+.tm .row button{font-size:20px;padding:6px 16px}
+.bump{animation:bump .3s}@keyframes bump{50%{transform:scale(1.18)}}
+</style>
+</head>
+<body>
+<header class="top" data-title="🏆 모둠 점수판"><a class="btn sm" href="./">수업 위젯 목록</a></header>
+<main class="w">
+  <div class="board" id="board"></div>
+  <div class="ctl"><button id="add">＋ 모둠 추가</button><button id="rm">− 모둠 빼기</button><button id="zero">↺ 점수 0으로</button><button id="snd">🔊 소리 켜짐</button></div>
+</main>
+<button class="fsbtn" id="fs">⛶ 전체 화면</button>
+<script src="../assets/common.js"></script>
+<script>
+const COLORS=['#ff6b6b','#4dabf7','#51cf66','#fcc419','#cc5de8','#ff922b','#20c997','#748ffc'];let snd=true;
+let T;try{T=JSON.parse(localStorage.scoreTeams)}catch(e){}T=T||[1,2,3,4].map(i=>({n:i+'모둠',s:0}));
+const keep=()=>{try{localStorage.scoreTeams=JSON.stringify(T)}catch(e){}};
+const up=new Audio('../sound/files/sfx_coin.mp3'),dn=new Audio('../sound/files/sfx_error.mp3');const play=a=>{if(snd){a.currentTime=0;a.play().catch(()=>{})}};
+function render(bump=-1){const mx=Math.max(...T.map(t=>t.s));
+  $('#board').innerHTML=T.map((t,i)=>`<div class="tm${mx>0&&t.s===mx?' top':''}" style="border-top:8px solid ${COLORS[i%8]}"><input value="${t.n}" data-i="${i}"><div class="big${i===bump?' bump':''}">${t.s}</div>
+    <div class="row"><button data-i="${i}" data-d="-1">−1</button><button data-i="${i}" data-d="1">＋1</button><button data-i="${i}" data-d="5">＋5</button></div></div>`).join('');
+  $$('#board input').forEach(e=>e.oninput=()=>{T[e.dataset.i].n=e.value;keep()});
+  $$('#board button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,d=+b.dataset.d;T[i].s+=d;play(d>0?up:dn);keep();render(i)})}
+$('#add').onclick=()=>{if(T.length<12){T.push({n:(T.length+1)+'모둠',s:0});keep();render()}};
+$('#rm').onclick=()=>{if(T.length>1){T.pop();keep();render()}};
+$('#zero').onclick=()=>{T.forEach(t=>t.s=0);keep();render()};
+$('#snd').onclick=()=>{snd=!snd;$('#snd').textContent=snd?'🔊 소리 켜짐':'🔇 소리 꺼짐'};
+$('#fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
+render();
+</script>
+</body>
+</html>

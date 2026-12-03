@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>효과음·배경음악 — 나만의 자료실</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+.snd{display:grid;grid-template-columns:52px 1fr;gap:12px;align-items:center;padding:12px 14px}
+.play{width:52px;height:52px;border-radius:50%;justify-content:center;font-size:20px;padding:0}
+.snd.playing{outline:2px solid var(--ac);outline-offset:-2px}
+.snd.playing .play{background:var(--ac);color:#fff;border-color:var(--ac)}
+.snd canvas{width:100%;height:40px;display:block;margin:6px 0 4px;cursor:pointer}
+.snd .meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.snd .meta b{font-size:15px}
+.snd .acts{display:flex;gap:6px;margin-top:4px;flex-wrap:wrap}
+.vol{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:13px}
+</style>
+</head>
+<body>
+<header class="top" data-title="🔊 효과음·배경음악">
+  <label class="vol">음량 <input type="range" id="vol" min="0" max="1" step="0.05" value="0.8"></label>
+</header>
+<main>
+  <p class="lead">전부 코드로 직접 합성한 소리라 저작권 걱정 없이 수업 자료·영상·숏폼에 써도 됩니다. ▶ 를 누르면 들리고, 파형을 누르면 그 위치부터 재생해요. 배경음악은 16초 루프라 반복 재생해도 이음매가 티 나지 않아요.</p>
+  <div class="filter" id="filter"></div>
+  <div class="list" id="list"></div>
+  <h2 class="sec">쓰는 법 · 추가하는 법</h2>
+  <ol class="how">
+    <li><b>받기</b>: mp3 파일로 저장해서 영상 편집기(캡컷·프리미어 등)나 PPT에 넣어요.</li>
+    <li><b>링크 복사</b>: 웹페이지·수업 도구에서 <code>new Audio('복사한 주소').play()</code>로 바로 쓸 수 있어요.</li>
+    <li><b>새 소리 추가</b>: <code>sound/tools/make_sounds.py</code>의 SFX 목록에 한 줄 추가하고 <code>sfx_이름()</code> 함수를 만든 뒤 <code>python sound/tools/make_sounds.py</code> 실행 → push.</li>
+    <li>직접 녹음한 파일을 넣고 싶으면 <code>sound/files/</code>에 mp3를 넣고 <code>sounds.js</code>에 한 줄 추가하면 돼요.</li>
+  </ol>
+</main>
+<script src="../assets/common.js"></script>
+<script src="sounds.js"></script>
+<script>
+const CATS=['전체',...new Set(SOUNDS.map(s=>s.cat))];let cat='전체',cur=null;
+const audio=new Audio();audio.volume=.8;
+const ctx=window.AudioContext?new AudioContext():null,peaks={};
+async function wave(s,cv){
+  if(!peaks[s.id]&&ctx){try{const b=await (await fetch(s.file)).arrayBuffer(),d=(await ctx.decodeAudioData(b)).getChannelData(0),n=120,st=Math.floor(d.length/n),p=[];
+    for(let i=0;i<n;i++){let m=0;for(let j=i*st;j<(i+1)*st;j+=8)m=Math.max(m,Math.abs(d[j]));p.push(m)}peaks[s.id]=p}catch(e){peaks[s.id]=[]}}
+  draw(s,cv)}
+function draw(s,cv,prog=-1){const p=peaks[s.id]||[],r=devicePixelRatio||1,w=cv.clientWidth,h=40;cv.width=w*r;cv.height=h*r;const g=cv.getContext('2d');g.scale(r,r);
+  const cs=getComputedStyle(document.documentElement),ac=cs.getPropertyValue('--ac'),mu=cs.getPropertyValue('--line');const bw=w/(p.length||1);
+  const mt=cs.getPropertyValue('--mut');p.forEach((v,i)=>{const on=prog>=0&&i/p.length<=prog;g.fillStyle=on?ac:mt;g.globalAlpha=on?1:.45;const hh=Math.max(2,v*h*.95);g.fillRect(i*bw,(h-hh)/2,Math.max(1,bw-1.5),hh)})}
+function render(){
+  $('#filter').innerHTML='';CATS.forEach(c=>{const b=document.createElement('button');b.textContent=c+' '+SOUNDS.filter(s=>c==='전체'||s.cat===c).length;b.className=c===cat?'on':'';b.onclick=()=>{cat=c;render()};$('#filter').append(b)});
+  const L=$('#list');L.innerHTML='';
+  SOUNDS.filter(s=>cat==='전체'||s.cat===cat).forEach(s=>{const d=document.createElement('div');d.className='card snd';d.dataset.id=s.id;
+    d.innerHTML=`<button class="play" title="재생">▶</button><div><div class="meta"><b>${s.name}</b><span class="tag">${s.cat}</span><small>${s.sec}초</small></div>
+      <small>${s.desc}</small><canvas></canvas><div class="acts"><button class="sm" data-a="dl">⬇ mp3 받기</button><button class="sm" data-a="link">🔗 링크 복사</button></div></div>`;
+    const cv=d.querySelector('canvas');wave(s,cv);
+    d.querySelector('.play').onclick=()=>toggle(s,d);
+    cv.onclick=e=>{if(cur!==s.id)toggle(s,d);const f=e.offsetX/cv.clientWidth;const go=()=>{audio.currentTime=f*audio.duration};audio.readyState>0?go():audio.addEventListener('loadedmetadata',go,{once:true})};
+    d.querySelector('[data-a=dl]').onclick=async()=>save(s.file.split('/').pop(),await (await fetch(s.file)).blob());
+    d.querySelector('[data-a=link]').onclick=()=>copy(new URL(s.file,location.href).href,'주소를 복사했어요');
+    L.append(d)})}
+function toggle(s,d){if(ctx&&ctx.state==='suspended')ctx.resume();
+  if(cur===s.id&&!audio.paused){audio.pause();return}
+  if(cur!==s.id){audio.src=s.file;audio.loop=s.kind==='bgm';cur=s.id}audio.play()}
+function sync(){$$('.snd').forEach(d=>{const on=d.dataset.id===cur&&!audio.paused;d.classList.toggle('playing',on);d.querySelector('.play').textContent=on?'❚❚':'▶'})}
+audio.onplay=audio.onpause=audio.onended=sync;
+(function loop(){if(cur){const d=document.querySelector(`.snd[data-id="${cur}"]`);if(d&&audio.duration)draw(SOUNDS.find(x=>x.id===cur),d.querySelector('canvas'),audio.currentTime/audio.duration)}requestAnimationFrame(loop)})();
+$('#vol').oninput=e=>audio.volume=+e.target.value;
+window.addEventListener('themechange',render);
+render();
+</script>
+</body>
+</html>

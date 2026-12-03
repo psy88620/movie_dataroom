@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>아이콘·일러스트 — 나만의 자료실</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+.ctrl{display:flex;gap:14px;flex-wrap:wrap;align-items:center;color:var(--mut);font-size:13px;margin-bottom:18px}
+.ctrl label{display:flex;gap:6px;align-items:center}
+.ctrl input[type=color]{width:40px;height:32px;padding:2px;border-radius:8px}
+.icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.ic{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 6px 10px;text-align:center;cursor:pointer;color:var(--fg)}
+.ic:hover,.ic.on{border-color:var(--ac)}
+.ic svg{display:block;margin:0 auto 8px}
+.ic small{font-size:12px;color:var(--mut)}
+#detail{position:sticky;bottom:16px;margin-top:18px;display:none;gap:16px;align-items:center;flex-wrap:wrap;padding:14px 18px;box-shadow:0 10px 40px #0005}
+#detail.on{display:flex}
+#detail .big{width:84px;height:84px;display:grid;place-items:center;background:var(--bg);border-radius:12px}
+.ills{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.ill svg{display:block;width:100%;height:auto}
+</style>
+</head>
+<body>
+<header class="top" data-title="✏️ 아이콘·일러스트"></header>
+<main>
+  <p class="lead">기계·공구·안전·수업 아이콘을 직접 그려 모았어요. 색·굵기·크기를 바꾼 뒤 아이콘을 누르면 SVG(웹·피그마·PPT용)나 PNG로 받을 수 있어요.</p>
+  <div class="ctrl">
+    <label>색 <input type="color" id="col" value="#7c5cff"></label>
+    <label>굵기 <input type="range" id="sw" min="1" max="3" step="0.25" value="2"> <span id="swv">2</span></label>
+    <label>크기 <input type="range" id="sz" min="24" max="64" step="4" value="40"> <span id="szv">40</span>px</label>
+    <input id="q" placeholder="🔍 검색 (예: 기어, 안전)" style="width:200px">
+  </div>
+  <div class="filter" id="cats"></div>
+  <div class="icons" id="list"></div>
+  <div class="card" id="detail"><div class="big" id="dbig"></div><div><b id="dname" class="t"></b><small id="did"></small></div><span style="flex:1"></span>
+    <button data-a="svg">📋 SVG 복사</button><button data-a="dsvg">⬇ SVG</button><button data-a="png">⬇ PNG (512px)</button><button data-a="x" class="sm">닫기</button></div>
+
+  <h2 class="sec">일러스트</h2>
+  <p class="lead">팔레트를 고르면 일러스트 색이 바뀌어요. 팔레트는 <a href="../color/">컬러·폰트</a> 코너와 같은 목록이에요.</p>
+  <div class="filter"><select id="pal"></select></div>
+  <div class="ills" id="ills"></div>
+  <h2 class="sec">추가하는 법</h2>
+  <ol class="how"><li><code>icons/icons.js</code>의 ICONS에 <code>{id, name, cat, svg}</code> 한 줄 추가 → push. svg는 24×24 기준, 선은 stroke로 그리면 색·굵기 조절이 자동으로 돼요.</li>
+  <li>AI에게 맡길 때는 <a href="../prompts/#p-icon-set">아이콘 세트 프롬프트</a>를 쓰면 같은 스타일로 맞춰 줘요.</li></ol>
+</main>
+<script src="../assets/common.js"></script>
+<script src="icons.js"></script>
+<script src="../color/data.js"></script>
+<script>
+let cat='전체',q='',cur=null;
+const st={col:'#7c5cff',sw:2,sz:40};
+const svgOf=(ic,size=st.sz,color=st.col)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${st.sw}" stroke-linecap="round" stroke-linejoin="round">${ic.svg}</svg>`;
+function render(){const cats=['전체',...new Set(ICONS.map(i=>i.cat))];$('#cats').innerHTML='';
+  cats.forEach(c=>{const b=document.createElement('button');b.textContent=c+' '+ICONS.filter(i=>c==='전체'||i.cat===c).length;b.className=c===cat?'on':'';b.onclick=()=>{cat=c;render()};$('#cats').append(b)});
+  $('#list').replaceChildren(...ICONS.filter(i=>(cat==='전체'||i.cat===cat)&&(!q||(i.name+i.id+i.cat).toLowerCase().includes(q))).map(i=>{const d=document.createElement('div');d.className='ic'+(cur===i?' on':'');d.id='i-'+i.id;
+    d.innerHTML=svgOf(i)+`<small>${i.name}</small>`;d.onclick=()=>pick(i);return d}));if(cur)pick(cur,true)}
+function pick(i,keep){cur=i;$('#detail').classList.add('on');$('#dbig').innerHTML=svgOf(i,56);$('#dname').textContent=i.name;$('#did').textContent=' '+i.id+' · '+i.cat;
+  if(!keep)$$('.ic').forEach(e=>e.classList.toggle('on',e.id==='i-'+i.id))}
+async function png(svg,w,h,name){const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await img.decode();
+  const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);c.toBlob(b=>save(name,b),'image/png')}
+$('#detail').onclick=e=>{const a=e.target.dataset.a;if(!a||!cur)return;
+  if(a==='svg')copy(svgOf(cur,24),'SVG 코드를 복사했어요');
+  if(a==='dsvg')save(cur.id+'.svg',new Blob([svgOf(cur,24)],{type:'image/svg+xml'}));
+  if(a==='png')png(svgOf(cur,512),512,512,cur.id+'.png');
+  if(a==='x'){$('#detail').classList.remove('on');cur=null;$$('.ic').forEach(e=>e.classList.remove('on'))}};
+$('#col').oninput=e=>{st.col=e.target.value;render()};
+$('#sw').oninput=e=>{st.sw=+e.target.value;$('#swv').textContent=st.sw;render()};
+$('#sz').oninput=e=>{st.sz=+e.target.value;$('#szv').textContent=st.sz;render()};
+$('#q').oninput=e=>{q=e.target.value.trim().toLowerCase();render()};
+// 일러스트
+const PAL=(typeof PALETTES!=='undefined'?PALETTES:[]);
+$('#pal').innerHTML=PAL.map((p,i)=>`<option value="${i}">${p.name}</option>`).join('');
+function vars(p){const c=p.colors.map(x=>x[0]);return{i1:c[2]||'#7c5cff',i2:c[3]||c[1],i3:c[4]||c[2],i4:c[0],ink:c[1]}}
+const illSvg=(il,v)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" width="960" height="640" style="--i1:${v.i1};--i2:${v.i2};--i3:${v.i3};--i4:${v.i4};--ink:${v.ink}">${il.svg}</svg>`;
+const flat=(s,v)=>s.replace(/var\(--(i1|i2|i3|i4|ink)\)/g,(_,k)=>v[k]);  // 파일로 받을 땐 변수를 실제 색으로
+function renderIll(){const p=PAL[+$('#pal').value]||{colors:[['#f4f1ea'],['#16161a'],['#ff5a36'],['#3d5afe'],['#ffd166']]},v=vars(p);
+  $('#ills').replaceChildren(...ILLUSTS.map(il=>{const d=document.createElement('div');d.className='card ill';d.id='i-'+il.id;
+    d.innerHTML=illSvg(il,v)+`<div class="pad row"><b class="t" style="flex:1">${il.name}</b><button class="sm" data-a="s">⬇ SVG</button><button class="sm" data-a="p">⬇ PNG</button></div>`;
+    d.querySelector('[data-a=s]').onclick=()=>save(il.id+'.svg',new Blob([flat(illSvg(il,v),v)],{type:'image/svg+xml'}));
+    d.querySelector('[data-a=p]').onclick=()=>png(flat(illSvg(il,v),v),960,640,il.id+'.png');return d}))}
+$('#pal').onchange=renderIll;
+const pi=PAL.findIndex(p=>p.id==='steel');if(pi>=0)$('#pal').value=pi;
+render();renderIll();
+if(location.hash.startsWith('#i-')){const i=ICONS.find(x=>'i-'+x.id===location.hash.slice(1));if(i){pick(i);document.getElementById('i-'+i.id)?.scrollIntoView({block:'center'})}}
+</script>
+</body>
+</html>
