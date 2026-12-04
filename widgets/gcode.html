@@ -52,6 +52,7 @@ textarea#ed{height:46vh;font:13.5px/1.65 ui-monospace,Consolas,monospace;width:1
 .lathe .chip b{background:#1c7ed6}.mill .chip b{background:#e8590c}.both .chip b{background:#7950f2}
 .chip small{display:block;line-height:1.35}
 .chip.ex{cursor:pointer}.chip.ex:hover{border-color:var(--ac)}
+.cmp .ct{border-collapse:collapse;margin:4px 0 8px}.cmp .ct th,.cmp .ct td{border:1px solid var(--line);padding:6px 12px;text-align:left}.cmp .ct code{font-weight:800;font-size:15px}.cmp .note{font-size:13px;color:var(--mut);margin:0 0 8px}
 .chip.ex::after{content:'▶';margin-left:auto;font-size:11px;color:var(--ac)}
 @media(max-width:1000px){.lay,.refgrid{grid-template-columns:1fr}.code,textarea#ed{height:32vh}}
 </style>
@@ -76,6 +77,7 @@ textarea#ed{height:46vh;font:13.5px/1.65 ui-monospace,Consolas,monospace;width:1
       <textarea id="ed" hidden spellcheck="false"></textarea>
       <div class="ctl"><button id="edit">✏ 프로그램 고치기</button><button id="apply" hidden>✔ 적용하고 실행</button><button id="cpy" class="sm">📋 복사</button></div>
       <div class="stock card pad" id="stock"></div>
+      <label class="stock"><input type="checkbox" id="fanuc" checked> 소수점 없는 값은 Fanuc처럼 0.001mm로 읽기 (X30 = 0.03mm, X30. = 30mm)</label>
       <div class="warn" id="warn"></div>
     </div>
     <div>
@@ -89,7 +91,20 @@ textarea#ed{height:46vh;font:13.5px/1.65 ui-monospace,Consolas,monospace;width:1
   <section class="ref">
     <h2 class="sec">선반 코드 · 머시닝센터 코드 한눈에 보기</h2>
     <p class="lead">같은 번호라도 기계마다 뜻이 다른 코드가 있어요(예: G73은 선반에선 형상 반복, 머시닝센터에선 고속 펙 드릴). <b>▶</b> 표시가 있는 코드를 누르면 예제를 바로 실행해요.</p>
-    <div class="refgrid" id="ref"></div>
+    <div class="card pad cmp">
+      <h3 style="margin:0 0 10px">📐 절대 좌표 · 증분 좌표 — 선반과 머시닝센터는 쓰는 법이 달라요</h3>
+      <div class="refgrid">
+        <div class="col lathe"><div class="grp">🔵 CNC 선반: 주소(글자)로 구분</div>
+          <table class="ct"><tr><th>절대</th><td><code>X</code> <code>Z</code></td><td>원점 기준 위치</td></tr><tr><th>증분</th><td><code>U</code> <code>W</code></td><td>지금 위치에서 얼마나 더</td></tr></table>
+          <p class="note">한 블록에 섞어 쓸 수 있어요: <code>G01 X30. W-10.</code> · <b>U는 지름값</b>이라 U6.은 반지름으로 3mm예요.</p>
+          <button class="sm" data-ex="lathe:uw">▶ U·W 예제 실행</button></div>
+        <div class="col mill"><div class="grp">🟠 머시닝센터: G코드로 모드 전환</div>
+          <table class="ct"><tr><th>절대</th><td><code>G90</code></td><td>원점 기준 위치</td></tr><tr><th>증분</th><td><code>G91</code></td><td>지금 위치에서 얼마나 더</td></tr></table>
+          <p class="note">한 번 정하면 바꿀 때까지 계속 유지돼요(모달). 증분으로 쓴 뒤 <b>G90으로 돌려놓는 걸 잊으면</b> 다음 위치가 엉뚱해져요.</p>
+          <button class="sm" data-ex="mill:g91">▶ G90 · G91 예제 실행</button></div>
+      </div>
+    </div>
+    <div class="refgrid" id="ref" style="margin-top:18px"></div>
   </section>
 </main>
 <script src="../assets/common.js"></script>
@@ -185,6 +200,20 @@ G94 X20. Z-1. F0.2
 Z-2.
 G00 X100. Z100.
 M30`},
+ {id:'uw',name:'절대 X·Z / 증분 U·W 섞어 쓰기',stock:{D:40,L:60},code:`O0002 (절대 X Z 와 증분 U W - 결과는 G01 예제와 같음)
+G96 S180 M03
+T0101
+G00 X42. Z2.
+X0.
+G01 Z0. F0.15
+G03 U20. W-10. R10. (증분: 지름 20 늘리고 Z로 -10)
+G01 W-10. (= Z-20.)
+U6. (= X26. 지름으로 6 증가)
+G02 U10. W-5. R5. (= X36. Z-25.)
+G01 Z-40. (절대)
+X42.
+G28 U0. W0.
+M30`},
  {id:'g01',name:'G01 · G02 · G03 직접 가공',stock:{D:40,L:60},code:`O0001 (직선·원호로 한 번 따라 깎기)
 G96 S180 M03
 T0101
@@ -213,6 +242,20 @@ Y60.
 X50.
 X20.
 G80
+G00 Z100.
+M30`},
+ {id:'g91',name:'G90 절대 / G91 증분 비교',stock:{W:100,H:80,T:20},tool:{d:8,k:'drill'},code:`O1091 (G90 절대 / G91 증분 - 구멍 6개)
+G90 G54 G00 X0. Y0.
+T01 M06
+S1000 M03
+G43 Z30. H01
+G98 G81 X20. Y20. Z-8. R3. F100 (절대: 첫 구멍 X20 Y20)
+G91 X30. (증분: 오른쪽으로 30 더)
+X30.
+Y40. (위로 40 더)
+X-30. (왼쪽으로 30)
+X-30.
+G90 G80 (다시 절대)
 G00 Z100.
 M30`},
  {id:'g83',name:'G83 심공 펙 드릴',stock:{W:100,H:80,T:30},tool:{d:8,k:'drill'},code:`O1083 (G83 깊은 구멍: 조금씩 뚫고 빠지기)
@@ -325,7 +368,7 @@ const REF=[
   ['복합 사이클 (자동으로 여러 층)',['G71:g71','G72:g72','G73:g73','G70:g71','G76:g76','G74','G75']],
   ['인선 보정',['G40','G41','G42']]]},
  {cls:'mill',title:'머시닝센터에서 주로 쓰는 코드',tag:'머시닝센터',groups:[
-  ['좌표·평면',['G90','G91','G17']],
+  ['좌표·평면',['G90:g91','G91:g91','G17']],
   ['공구 길이 보정',['G43:g43','G44','G49:g43']],
   ['공구 지름 보정 (헷갈리기 쉬움!)',['G41:comp','G42:comp','G40:comp']],
   ['구멍 고정 사이클',['G81:g81','G82:g82','G83:g83','G73:g73m','G84:g84','G85:g84','G86','G76','G98','G99','G80']],
@@ -338,10 +381,12 @@ const REF=[
 
 // ═════════ 해석기 ═════════
 const RE_W=/([A-Z])\s*([+-]?\d*\.?\d*)/g;
-function parse(code){return code.split('\n').map((raw,line)=>{let t=raw.toUpperCase().replace(/\(.*?\)/g,'').replace(/;.*$/,'').replace(/%/,'').trim();
-  const b={line,raw,G:[],M:[],w:{}};if(!t||/^O\d+/.test(t)&&!/[GXZ]/.test(t.replace(/^O\d+/,'')))return b;
+const DIM={lathe:'XZUWIKR',mill:'XYZIJKRQ'};let fanuc=true,decW=[];
+function parse(code,collect){return code.split('\n').map((raw,line)=>{let t=raw.toUpperCase().replace(/\(.*?\)/g,'').replace(/;.*$/,'').replace(/%/,'').trim();
+  const b={line,raw,G:[],M:[],w:{},r:{}};if(!t||/^O\d+/.test(t)&&!/[GXZ]/.test(t.replace(/^O\d+/,'')))return b;
   for(const m of t.matchAll(RE_W)){const L=m[1],v=m[2];if(v===''||v==='+'||v==='-')continue;const n=parseFloat(v);
-    if(L==='G')b.G.push(Math.round(n*10)/10);else if(L==='M')b.M.push(Math.round(n));else if(L==='N')b.N=Math.round(n);else if(L!=='O')b.w[L]=n}
+    if(L==='G')b.G.push(Math.round(n*10)/10);else if(L==='M')b.M.push(Math.round(n));else if(L==='N')b.N=Math.round(n);
+    else if(L!=='O'){b.r[L]=n;const dim=DIM[mode].includes(L)&&!v.includes('.');b.w[L]=dim&&fanuc?n/1000:n;if(dim&&collect&&n!==0)decW.push({line,L,n})}}
   return b})}
 const has=(b,...k)=>k.some(x=>x in b.w);
 const fmt=v=>(Math.round(v*1000)/1000).toFixed(3);
@@ -392,7 +437,7 @@ function runLathe(B){
         mv('feed',{x:xc+2*d.e,z:z+d.e},L,`G72 황삭 ${k}층: 45° 후퇴`);mv('rapid',{x:A.x,z:z+d.e},L,`G72 황삭 ${k}층: 바깥으로 복귀`);k++;z-=d.d}
       mv('rapid',{x:A.x,z:C[0].z},L,'G72 마지막: 윤곽 따라가기');for(let i=1;i<C.length;i++)mv('feed',C[i],C[i].blk,'G72 마지막 윤곽 패스 (정삭 여유 남김)');
       mv('rapid',{x:A.x,z:pos.z},L,'시작점으로 복귀');mv('rapid',A,L,'시작점으로 복귀');jump=c.end}}}
-    else if(g.includes(73)){if(!('P'in b.w)){p73={i:b.w.U||0,k:b.w.W||0,d:Math.max(1,Math.round(b.w.R||1))}}else{const A={...pos},c=contour(b.w.P,b.w.Q,A,pc);if(c){const d=p73||{i:2,k:0,d:3},u=b.w.U||0,w=b.w.W||0;
+    else if(g.includes(73)){if(!('P'in b.w)){p73={i:b.w.U||0,k:b.w.W||0,d:Math.max(1,Math.round(b.r.R||1))}}else{const A={...pos},c=contour(b.w.P,b.w.Q,A,pc);if(c){const d=p73||{i:2,k:0,d:3},u=b.w.U||0,w=b.w.W||0;
       for(let n=1;n<=d.d;n++){const f=d.d===1?0:(d.d-n)/(d.d-1),C=shift(c.pts.slice(1),2*d.i*f+u,d.k*f+w);
         mv('rapid',C[0],L,`G73 ${n}/${d.d}회: 모양을 ${(d.i*f).toFixed(2)}mm 바깥에 두고 시작`);for(let i=1;i<C.length;i++)mv('feed',C[i],C[i].blk,`G73 ${n}/${d.d}회: 모양 그대로 따라 깎기`);
         mv('rapid',{x:Math.max(pos.x,A.x),z:pos.z},L,`G73 ${n}/${d.d}회: 복귀`);mv('rapid',A,L,`G73 ${n}/${d.d}회: 복귀`)}jump=c.end}}}
@@ -428,7 +473,7 @@ function runMill(B){
   const mv=(type,to,blk,note,extra)=>{if(!pos){pos={...to};return}if(type!=='dwell'&&Math.hypot(pos.x-to.x,pos.y-to.y,pos.z-to.z)<1e-9)return;
     let crash=false;if(type==='rapid'&&/^G00/.test(note||'')&&to.z<-1e-6&&inS(to.x,to.y,tool.d/2)&&Math.min(pos.z,to.z)<-1e-6){crash=true;note='⚠ 급속으로 소재 속에 들어감 — 충돌! '+(note||'')}
     M.push({type,a:{...pos},b:{...to},blk,note,crash,...extra});pos={...to}};
-  const PROG=[];let comp=0,buf=null;
+  const PROG=[];let comp=0,buf=null;incAt={};
   const emit=(type,to,blk,note)=>{if(comp&&buf){buf.push({...to,type,blk,note});pos={...to};return}mv(type,to,blk,note)};
   function flush(endUnoffset){if(!buf||buf.length<2){buf=null;return}const r=tool.d/2,sg=comp===41?1:-1,P=buf,n=P.length,Q=[{...P[0]}];
     const nrm=(a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy);return l<1e-9?null:{x:-dy/l,y:dx/l}};
@@ -441,7 +486,7 @@ function runMill(B){
     buf=null}
   const dwell=(blk,s,note)=>{if(pos)M.push({type:'dwell',a:{...pos},b:{...pos},blk,note,sec:s})};
   for(const b of B){const g=b.G,L=b.line;
-    if(g.includes(90))abs=true;if(g.includes(91))abs=false;if(g.includes(98))ret=98;if(g.includes(99))ret=99;
+    if(g.includes(90))abs=true;if(g.includes(91))abs=false;incAt[L]=!abs;if(g.includes(98))ret=98;if(g.includes(99))ret=99;
     for(const x of g)if([0,1,2,3].includes(x)){mot=x;cyc=null}
     if(g.includes(80)){cyc=null}
     if((g.includes(41)||g.includes(42))&&pos){if(buf)flush(false);comp=g.includes(41)?41:42;buf=[{...pos,type:'feed',blk:L,note:''}]}
@@ -451,7 +496,7 @@ function runMill(B){
     if(g.includes(28)){if(pos){const H={x:stock.W+30,y:stock.H+30,z:60},inc=!abs,v=k=>k.toLowerCase(),mid={},to={};
       ['X','Y','Z'].forEach(k=>{const c=v(k);mid[c]=k in b.w?(inc?pos[c]+b.w[k]:b.w[k]):pos[c];to[c]=k in b.w?H[c]:pos[c]});
       mv('rapid',mid,L,'G28: 중간점을 거쳐서');pz=to.z+(lc?0:TL);mv('rapid',to,L,`G28: ${['X','Y','Z'].filter(k=>k in b.w).join('·')}축 기계 원점으로 급속 복귀`)}continue}
-    if(cg){if(!pos)pos={x:0,y:0,z:50};cyc={g:cg,Z:b.w.Z,R:b.w.R??pos.z,Q:b.w.Q||0,P:b.w.P||0,init:pos.z};if(!abs)W.push(`${L+1}행: 고정 사이클은 G90(절대)로만 보여줘요`)}
+    if(cg){if(!pos)pos={x:0,y:0,z:50};const R=abs?b.w.R??pos.z:pos.z+(b.w.R||0),Z=abs?b.w.Z:R+(b.w.Z||0);cyc={g:cg,Z,R,Q:b.w.Q||0,P:b.w.P||0,init:pos.z,inc:!abs}}
     if(cyc&&(cg||has(b,'X','Y'))){const p=pos,x=abs?b.w.X??p.x:p.x+(b.w.X||0),y=abs?b.w.Y??p.y:p.y+(b.w.Y||0),c=cyc,R=c.R,Z=c.Z,nm='G'+c.g;
       if('Z'in b.w&&!cg)c.Z=b.w.Z;
       mv('rapid',{x,y,z:p.z},L,`${nm}: 구멍 위치 X${x} Y${y}로 이동`);mv('rapid',{x,y,z:R},L,`${nm}: R점(Z${R})까지 급속 하강`);
@@ -472,13 +517,15 @@ function runMill(B){
 
 // ═════════ 화면 ═════════
 const cv=$('#cv'),g=cv.getContext('2d');let mode='lathe',ex=null,blocks=[],moves=[],total=0,t=0,playing=false,stopAt=null,speed=1;
-let prog=[],stock={},tool={d:8,k:'drill'},layer=null,layer2=null,done={i:0,f:0},view=null;
+let incAt={},prog=[],stock={},tool={d:8,k:'drill'},layer=null,layer2=null,done={i:0,f:0},view=null;
 const RAPID={lathe:120,mill:220},FEED={lathe:22,mill:55};
-function build(){const code=$('#ed').value;blocks=parse(code).filter(b=>b.G.length||b.M.length||Object.keys(b.w).length);
+function build(){const code=$('#ed').value;decW=[];blocks=parse(code,true).filter(b=>b.G.length||b.M.length||Object.keys(b.w).length);
   const r=(mode==='lathe'?runLathe:runMill)(blocks);moves=r.M;prog=r.PROG||[];let tt=0;
   moves.forEach(m=>{const d=mode==='lathe'?Math.hypot(m.b.x/2-m.a.x/2,m.b.z-m.a.z):Math.hypot(m.b.x-m.a.x,m.b.y-m.a.y,m.b.z-m.a.z);m.len=d;
     m.dur=m.type==='dwell'?m.sec:m.type==='rapid'?d/RAPID[mode]+.04:m.type==='thread'?d/(FEED[mode]*1.6)+.02:d/FEED[mode]+.01;m.t0=tt;tt+=m.dur;m.t1=tt});
-  total=tt;t=0;playing=false;stopAt=null;$('#warn').textContent=r.W.join('\n');renderCode();fit();resetLayer();updPlay()}
+  total=tt;t=0;playing=false;stopAt=null;const dw=decW.map(d=>{const g73r=mode==='lathe'&&d.L==='R'&&/G73/.test(blocks.find(b=>b.line===d.line)?.raw||'')&&!/P/.test(blocks.find(b=>b.line===d.line)?.raw.toUpperCase()||'');if(g73r)return null;
+    return fanuc?`${d.line+1}행: ${d.L}${d.n} → 소수점이 없어서 ${(d.n/1000).toFixed(3)}mm로 읽어요 (Fanuc). ${d.n}mm라면 ${d.L}${d.n}. 처럼 점을 찍으세요`:`${d.line+1}행: ${d.L}${d.n} → ${d.n}mm로 읽는 중 (실제 Fanuc은 ${(d.n/1000).toFixed(3)}mm)`}).filter(Boolean);
+  $('#warn').textContent=[...dw,...r.W].join('\n');renderCode();fit();resetLayer();updPlay()}
 function renderCode(){const lines=$('#ed').value.split('\n');
   $('#code').innerHTML=lines.map((l,i)=>{const cm=/^\s*\(.*\)\s*$|^\s*%|^\s*O\d+\s*(\(.*\))?\s*$/i.test(l);const h=l.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/(\(.*?\))/g,'<span class="n">$1</span>').replace(/\b(G\d+\.?\d*)/gi,'<span class="g">$1</span>').replace(/\b(M\d+)/gi,'<span class="m">$1</span>').replace(/^(N\d+)/i,'<span class="n">$1</span>');
     return`<div data-n="${i+1}" data-l="${i}"${cm?' class="cmt"':''}>${h||' '}</div>`}).join('');
@@ -522,11 +569,15 @@ function draw(){const W=cv.clientWidth,H=cv.clientHeight;g.clearRect(0,0,W,H);co
   if(mode==='lathe')drawLathe(s,cur);else drawMill(s,cur);
   // HUD·정보
   if(s.m){$('#hud').innerHTML=mode==='lathe'?`X ${fmt(cur.x)}  (지름)<br>Z ${fmt(cur.z)}<br><b style="color:${COL[s.m.type]||'#aaa'}">${{rapid:'급속',feed:'절삭',thread:'나사',dwell:'휴지'}[s.m.type]}</b>`:`X ${fmt(cur.x)}<br>Y ${fmt(cur.y)}<br>Z ${fmt(cur.z)}<br><b style="color:${COL[s.m.type]||'#aaa'}">${{rapid:'급속',feed:'절삭',dwell:'휴지'}[s.m.type]||''}</b>`;
-    const ln=s.m.blk;if(ln!==draw.ln){draw.ln=ln;$$('#code div').forEach(d=>d.classList.toggle('cur',+d.dataset.l===ln));const e=$(`#code div[data-l="${ln}"]`);e&&e.scrollIntoView({block:'nearest'});
+    const ln=s.m.blk;if(ln!==draw.ln){draw.ln=ln;draw.lk=null;$$('#code div').forEach(d=>d.classList.toggle('cur',+d.dataset.l===ln));const e=$(`#code div[data-l="${ln}"]`);e&&e.scrollIntoView({block:'nearest'});
       const raw=$('#ed').value.split('\n')[ln]||'',b=parse(raw)[0],ds=D[mode];
       const items=[...b.G.map(x=>'G'+String(x).padStart(2,'0')),...b.M.map(x=>'M'+String(x).padStart(2,'0'))].filter(k=>ds[k]).map(k=>`<b>${k}</b> ${ds[k]}`);
       $('#info').innerHTML=`<div class="blk">${raw.replace(/</g,'&lt;')}</div>${items.length?`<div class="ex">${items.join('<br>')}</div>`:''}<div class="sub" id="sub"></div>`}
     const sb=$('#sub');if(sb)sb.textContent='▸ '+(s.m.note||'')}
+  if(s.m&&s.m.blk!==draw.lk){draw.lk=s.m.blk;draw.inc=!!incAt[s.m.blk];const raw=($('#ed').value.split('\n')[s.m.blk]||'').toUpperCase().replace(/\(.*?\)/g,''),el=$('#info');let add='';
+    if(mode==='lathe'&&/[UW]\s*-?\d/.test(raw)&&!/G7[0-6]|G28/.test(raw))add='<b>U · W</b> 증분 — 지금 위치에서 얼마나 더 갈지 (U는 지름값이라 U6.이면 반지름으로 3mm)';
+    if(mode==='mill'&&draw.inc)add='<b>G91</b> 증분 모드 — X·Y·Z가 지금 위치에서 얼마나 더 갈지';
+    if(add&&el)el.insertAdjacentHTML('beforeend',`<div class="ex" style="color:#20c997">${add}</div>`)}
   $('#tl').value=total?Math.round(t/total*1000):0}
 function drawLathe(s,cur){const R=stock.D/2,L=stock.L,dk=document.documentElement.dataset.t!=='light';
   // 척
@@ -584,6 +635,7 @@ $('#tl').oninput=e=>{t=e.target.value/1000*total;playing=false;updPlay()};
 $('#spd').oninput=e=>{speed=2**+e.target.value;$('#spdv').textContent=(speed<1?speed.toFixed(2):speed)+'×'};
 $('#edit').onclick=()=>{$('#ed').hidden=false;$('#code').hidden=true;$('#apply').hidden=false;$('#edit').hidden=true;playing=false;updPlay()};
 $('#apply').onclick=()=>{$('#ed').hidden=true;$('#code').hidden=false;$('#apply').hidden=true;$('#edit').hidden=false;readStock();build();playing=true;updPlay()};
+$('#fanuc').onchange=e=>{fanuc=e.target.checked;build()};
 $('#cpy').onclick=()=>copy($('#ed').value,'프로그램을 복사했어요');
 addEventListener('keydown',e=>{if(/TEXTAREA|INPUT|SELECT/.test(e.target.tagName))return;if(e.code==='Space'){e.preventDefault();$('#play').click()}if(e.code==='ArrowRight')$('#stepM').click();if(e.code==='ArrowDown'){e.preventDefault();$('#stepB').click()}});
 addEventListener('resize',()=>{fit();resetLayer()});window.addEventListener('themechange',()=>draw.ln=null);
@@ -598,8 +650,8 @@ $$('.mtabs button').forEach(b=>b.onclick=()=>load(b.dataset.m));
 $('#exSel').onchange=e=>{load(mode,e.target.value);playing=true;updPlay()};
 // 코드표
 $('#ref').innerHTML=REF.map(c=>`<div class="col ${c.cls}"${c.cls==='both'?' style="grid-column:1/-1"':''}><h3>${c.title} <span>${c.tag}</span></h3>${c.groups.map(([gn,codes])=>`<div class="grp">${gn}</div><div class="chips">${codes.map(k=>{const[code,exid]=k.split(':'),dm=c.cls==='mill'?'mill':'lathe',desc=(D[dm][code]||D[c.cls==='mill'?'lathe':'mill'][code]||'');
-  return`<div class="chip${exid?' ex':''}" ${exid?`data-ex="${(c.cls==='mill'||['g81','g82','g83','g73m','g84','cont','comp','g43'].includes(exid))?'mill':'lathe'}:${exid}"`:''}><b>${code}</b><small>${desc}</small></div>`}).join('')}</div>`).join('')}</div>`).join('');
-$$('.chip.ex').forEach(c=>c.onclick=()=>{const[m,id]=c.dataset.ex.split(':');load(m,id);scrollTo({top:0,behavior:'smooth'});playing=true;updPlay()});
+  return`<div class="chip${exid?' ex':''}" ${exid?`data-ex="${(c.cls==='mill'||['g81','g82','g83','g73m','g84','cont','comp','g43','g91'].includes(exid))?'mill':'lathe'}:${exid}"`:''}><b>${code}</b><small>${desc}</small></div>`}).join('')}</div>`).join('')}</div>`).join('');
+$$('.chip.ex,.cmp [data-ex]').forEach(c=>c.onclick=()=>{const[m,id]=c.dataset.ex.split(':');load(m,id);scrollTo({top:0,behavior:'smooth'});playing=true;updPlay()});
 const h=location.hash.slice(1).split('-');load(h[0]==='mill'?'mill':'lathe',h[1]);requestAnimationFrame(loop);
 </script>
 </body>
