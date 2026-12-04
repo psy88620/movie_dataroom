@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>G코드 시뮬레이터 — 나만의 자료실</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+body{min-height:100vh}
+main.sim{max-width:none;padding:16px 20px 40px}
+.mtabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px}
+.mtabs button{border:0;background:none;font-weight:800}
+.mtabs button.on{background:var(--ac);color:#fff}
+.mtabs button[data-m=lathe].on{background:#1c7ed6}.mtabs button[data-m=mill].on{background:#e8590c}
+.lay{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:16px;align-items:start}
+.side{display:flex;flex-direction:column;gap:12px}
+.code{font:13.5px/1.65 ui-monospace,'Cascadia Code',Consolas,monospace;background:var(--card);border:1px solid var(--line);border-radius:12px;height:46vh;overflow:auto;padding:6px 0}
+.code div{padding:0 12px 0 44px;position:relative;white-space:pre;cursor:pointer}
+.code div::before{content:attr(data-n);position:absolute;left:0;width:34px;text-align:right;color:var(--mut);opacity:.6;font-size:11px}
+.code div:hover{background:color-mix(in srgb,var(--ac) 10%,transparent)}
+.code div.cur{background:color-mix(in srgb,var(--ac) 28%,transparent);font-weight:700}
+.code div.cmt{color:var(--mut)}
+.code .g{color:#4dabf7;font-weight:700}.code .m{color:#f783ac}.code .n{color:var(--mut)}
+:root[data-t=light] .code .g{color:#1864ab}
+textarea#ed{height:46vh;font:13.5px/1.65 ui-monospace,Consolas,monospace;width:100%;resize:vertical}
+.ctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ctl button{padding:6px 12px}
+.ctl .play{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:800;min-width:92px;justify-content:center}
+.stock{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mut)}
+.stock input{width:64px;padding:4px 8px}
+.warn{font-size:12px;color:#ffa94d;white-space:pre-wrap}
+.view{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#cv{display:block;width:100%;height:62vh;min-height:420px}
+.hud{position:absolute;left:12px;top:10px;font:13px/1.5 ui-monospace,Consolas,monospace;background:color-mix(in srgb,var(--bg) 80%,transparent);padding:6px 10px;border-radius:8px}
+.legend{position:absolute;right:12px;top:10px;display:flex;gap:12px;font-size:12px;color:var(--mut);background:color-mix(in srgb,var(--bg) 80%,transparent);padding:6px 10px;border-radius:8px}
+.legend i{display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-right:4px}
+.info{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:baseline;padding:12px 16px;margin-top:10px}
+.info .blk{font:800 20px ui-monospace,Consolas,monospace;grid-column:1/-1}
+.info .ex{grid-column:1/-1;font-size:15px}
+.info .sub{grid-column:1/-1;color:var(--ac);font-weight:700;font-size:14px}
+#tl{width:100%;margin-top:8px}
+/* 코드표 */
+.ref{margin-top:26px}
+.refgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.col h3{margin:0 0 10px;font-size:18px;display:flex;align-items:center;gap:8px}
+.col h3 span{font-size:12px;font-weight:700;padding:2px 10px;border-radius:99px;color:#fff}
+.col.lathe h3 span{background:#1c7ed6}.col.mill h3 span{background:#e8590c}.col.both h3 span{background:#7950f2}
+.grp{font-size:12px;color:var(--mut);margin:14px 0 6px;letter-spacing:.06em}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.chip{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;cursor:default}
+.chip b{font:800 15px ui-monospace,Consolas,monospace;min-width:44px;text-align:center;border-radius:8px;padding:3px 0;color:#fff}
+.lathe .chip b{background:#1c7ed6}.mill .chip b{background:#e8590c}.both .chip b{background:#7950f2}
+.chip small{display:block;line-height:1.35}
+.chip.ex{cursor:pointer}.chip.ex:hover{border-color:var(--ac)}
+.chip.ex::after{content:'▶';margin-left:auto;font-size:11px;color:var(--ac)}
+@media(max-width:1000px){.lay,.refgrid{grid-template-columns:1fr}.code,textarea#ed{height:32vh}}
+</style>
+</head>
+<body>
+<header class="top" data-title="🛠 G코드 시뮬레이터">
+  <div class="mtabs"><button data-m="lathe" class="on">🔵 CNC 선반</button><button data-m="mill">🟠 머시닝센터</button></div>
+  <select id="exSel"></select>
+  <a class="btn sm" href="./">수업 위젯 목록</a>
+</header>
+<main class="sim">
+  <div class="lay">
+    <div class="side">
+      <div class="ctl">
+        <button class="play" id="play">▶ 재생</button>
+        <button id="stepM" title="다음 동작 (→)">⏯ 한 동작</button>
+        <button id="stepB" title="다음 블록 (↓)">⏭ 한 블록</button>
+        <button id="restart">↺ 처음</button>
+        <label class="stock">속도 <input type="range" id="spd" min="-2" max="3" step="0.5" value="0" style="width:90px"><span id="spdv">1×</span></label>
+      </div>
+      <div class="code" id="code"></div>
+      <textarea id="ed" hidden spellcheck="false"></textarea>
+      <div class="ctl"><button id="edit">✏ 프로그램 고치기</button><button id="apply" hidden>✔ 적용하고 실행</button><button id="cpy" class="sm">📋 복사</button></div>
+      <div class="stock card pad" id="stock"></div>
+      <div class="warn" id="warn"></div>
+    </div>
+    <div>
+      <div class="view"><canvas id="cv"></canvas><div class="hud" id="hud"></div>
+        <div class="legend"><span><i style="border-color:#ff6b6b;border-top-style:dashed"></i>급속(G00)</span><span><i style="border-color:#4dabf7"></i>절삭</span><span><i style="border-color:#ffa94d"></i>나사</span></div></div>
+      <input type="range" id="tl" min="0" max="1000" value="0">
+      <div class="card info" id="info"></div>
+    </div>
+  </div>
+
+  <section class="ref">
+    <h2 class="sec">선반 코드 · 머시닝센터 코드 한눈에 보기</h2>
+    <p class="lead">같은 번호라도 기계마다 뜻이 다른 코드가 있어요(예: G73은 선반에선 형상 반복, 머시닝센터에선 고속 펙 드릴). <b>▶</b> 표시가 있는 코드를 누르면 예제를 바로 실행해요.</p>
+    <div class="refgrid" id="ref"></div>
+  </section>
+</main>
+<script src="../assets/common.js"></script>
+<script>
+// ═════════ 예제 프로그램 ═════════
+const EX={
+lathe:[
+ {id:'g71',name:'G71 외경 황삭 + G70 정삭',stock:{D:50,L:70},code:`O0071 (G71 외경 황삭 + G70 정삭)
+G50 S2000
+G96 S180 M03
+T0101
+G00 X52. Z2.
+G71 U1.5 R0.5
+G71 P10 Q20 U0.4 W0.1 F0.25
+N10 G00 X20.
+G01 Z0. F0.1
+X24. Z-2.
+Z-20.
+G02 X34. Z-25. R5.
+G01 X40.
+Z-45.
+X46. Z-55.
+N20 X52.
+G70 P10 Q20
+G00 X100. Z100.
+M30`},
+ {id:'g72',name:'G72 단면 황삭 + G70 정삭',stock:{D:50,L:60},code:`O0072 (G72 단면 황삭 + G70 정삭)
+G50 S2000
+G96 S160 M03
+T0101
+G00 X52. Z2.
+G72 W1.5 R0.5
+G72 P30 Q40 U0.4 W0.1 F0.2
+N30 G00 Z-14.
+G01 X44.
+X30. Z-8.
+X16.
+Z-2.
+X12. Z0.
+N40 Z2.
+G70 P30 Q40
+G00 X100. Z100.
+M30`},
+ {id:'g73',name:'G73 형상 반복 + G70 정삭',stock:{D:50,L:70},code:`O0073 (G73 형상 반복: 오목한 모양도 깎기)
+G50 S2000
+G96 S160 M03
+T0101
+G00 X54. Z2.
+G73 U6. W1. R4
+G73 P50 Q60 U0.4 W0.1 F0.2
+N50 G00 X20. Z2.
+G01 Z0.
+G03 X30. Z-5. R5.
+G01 Z-15.
+X22. Z-25.
+Z-32.
+X40. Z-40.
+Z-55.
+N60 X54.
+G70 P50 Q60
+G00 X100. Z100.
+M30`},
+ {id:'g76',name:'G76 복합 나사 절삭 (M30×2.0)',stock:{D:30,L:50},code:`O0076 (G76 나사 M30x2.0, 골지름 27.62)
+G97 S500 M03
+T0303
+G00 X32. Z5.
+G76 P020060 Q50 R0.05
+G76 X27.62 Z-30. P1190 Q350 F2.0
+G00 X100. Z100.
+M30`},
+ {id:'g92',name:'G92 나사 절삭 사이클',stock:{D:30,L:50},code:`O0092 (G92 나사 M30x2.0 - 한 번에 한 층씩)
+G97 S500 M03
+T0303
+G00 X32. Z5.
+G92 X29.3 Z-30. F2.0
+X28.8
+X28.4
+X28.1
+X27.9
+X27.75
+X27.62
+G00 X100. Z100.
+M30`},
+ {id:'g90',name:'G90 · G94 단순 사이클',stock:{D:50,L:60},code:`O0090 (G90 외경 / G94 단면 단순 사이클)
+G96 S160 M03
+T0101
+G00 X52. Z2.
+G90 X46. Z-40. F0.25
+X42.
+X38.
+G00 X52. Z2.
+G94 X20. Z-1. F0.2
+Z-2.
+G00 X100. Z100.
+M30`},
+ {id:'g01',name:'G01 · G02 · G03 직접 가공',stock:{D:40,L:60},code:`O0001 (직선·원호로 한 번 따라 깎기)
+G96 S180 M03
+T0101
+G00 X42. Z2.
+X0.
+G01 Z0. F0.15
+G03 X20. Z-10. R10.
+G01 Z-20.
+X26.
+G02 X36. Z-25. R5.
+G01 Z-40.
+X42.
+G00 X100. Z100.
+M30`},
+],
+mill:[
+ {id:'g81',name:'G81 드릴 사이클 (구멍 6개)',stock:{W:100,H:80,T:20},tool:{d:8,k:'drill'},code:`O1081 (G81 드릴 - 구멍 6개)
+G90 G54 G00 X0. Y0.
+T01 M06
+S1000 M03
+G43 Z30. H01
+G98 G81 X20. Y20. Z-8. R3. F100
+X50.
+X80.
+Y60.
+X50.
+X20.
+G80
+G00 Z100.
+M30`},
+ {id:'g83',name:'G83 심공 펙 드릴',stock:{W:100,H:80,T:30},tool:{d:8,k:'drill'},code:`O1083 (G83 깊은 구멍: 조금씩 뚫고 빠지기)
+G90 G54 G00 X0. Y0.
+T02 M06
+S900 M03
+G43 Z30. H02
+G99 G83 X25. Y40. Z-24. R3. Q6. F80
+X50.
+X75.
+G80
+G00 Z100.
+M30`},
+ {id:'g73m',name:'G73 고속 펙 드릴',stock:{W:100,H:80,T:30},tool:{d:6,k:'drill'},code:`O1073 (머시닝센터 G73 고속 펙: 조금만 후퇴)
+G90 G54 G00 X0. Y0.
+T03 M06
+S1200 M03
+G43 Z30. H03
+G99 G73 X30. Y40. Z-20. R3. Q4. F100
+X70.
+G80
+G00 Z100.
+M30`},
+ {id:'g82',name:'G82 카운터보링 (바닥 휴지)',stock:{W:100,H:80,T:20},tool:{d:12,k:'flat'},code:`O1082 (G82 바닥에서 잠깐 멈춤)
+G90 G54 G00 X0. Y0.
+T04 M06
+S800 M03
+G43 Z30. H04
+G98 G82 X30. Y30. Z-5. R3. P1000 F60
+X70. Y50.
+G80
+G00 Z100.
+M30`},
+ {id:'g84',name:'G84 탭 · G85 보링',stock:{W:100,H:80,T:20},tool:{d:10,k:'drill'},code:`O1084 (G84 탭 / G85 보링)
+G90 G54 G00 X0. Y0.
+T05 M06
+S300 M03
+G43 Z30. H05
+G98 G84 X30. Y40. Z-15. R5. F450
+G80
+G85 X70. Y40. Z-15. R3. F60
+G80
+G00 Z100.
+M30`},
+ {id:'cont',name:'G01 · G02 윤곽 가공',stock:{W:100,H:80,T:20},tool:{d:10,k:'flat'},code:`O1001 (엔드밀로 둥근 사각 홈 따라 깎기)
+G90 G54 G00 X10. Y-10.
+T06 M06
+S2000 M03
+G43 Z30. H06
+Z3.
+G01 Z-3. F100
+Y60. F300
+G02 X20. Y70. R10.
+G01 X80.
+G02 X90. Y60. R10.
+G01 Y20.
+G02 X80. Y10. R10.
+G01 X20.
+G02 X10. Y20. R10.
+G01 Y40.
+G00 Z30.
+M30`},
+]};
+
+// ═════════ 코드 해설 ═════════
+const D={
+ lathe:{G00:'급속 이송 — 깎지 않고 빠르게 이동',G01:'직선 절삭 — F 속도로 곧게 깎기',G02:'원호 절삭 (시계 방향)',G03:'원호 절삭 (반시계 방향)',G04:'휴지 — 잠깐 멈춤',G28:'기계 원점 복귀',G32:'나사 절삭 (한 줄)',G40:'공구 인선 보정 취소',G41:'인선 보정 왼쪽',G42:'인선 보정 오른쪽',G50:'주축 최고 회전수 제한 (좌표계 설정)',
+  G70:'정삭 사이클 — P~Q 모양을 마지막으로 한 번 따라 깎기',G71:'외경 황삭 사이클 — Z방향으로 층층이 깎기',G72:'단면 황삭 사이클 — X방향으로 층층이 깎기',G73:'형상 반복 사이클 — 모양을 조금씩 안으로 옮기며 반복',G74:'단면 홈·펙 드릴 사이클',G75:'외경 홈 사이클',G76:'복합 나사 절삭 사이클 — 깊이를 나눠 자동 절입',
+  G90:'외경·내경 절삭 사이클 (한 층)',G92:'나사 절삭 사이클 (한 층)',G94:'단면 절삭 사이클 (한 층)',G96:'절삭 속도 일정 (m/min)',G97:'회전수 일정 (rpm)',G98:'분당 이송 (mm/min)',G99:'회전당 이송 (mm/rev)',
+  M00:'프로그램 정지',M01:'선택 정지',M03:'주축 정회전',M04:'주축 역회전',M05:'주축 정지',M08:'절삭유 켜기',M09:'절삭유 끄기',M30:'프로그램 끝 · 처음으로'},
+ mill:{G00:'급속 이송',G01:'직선 절삭',G02:'원호 절삭 (시계 방향)',G03:'원호 절삭 (반시계 방향)',G04:'휴지',G17:'XY 평면 선택',G18:'ZX 평면',G19:'YZ 평면',G28:'기계 원점 복귀',G40:'공구 지름 보정 취소',G41:'지름 보정 왼쪽',G42:'지름 보정 오른쪽',G43:'공구 길이 보정 (+)',G49:'길이 보정 취소',G54:'공작물 좌표계 1번',
+  G73:'고속 펙 드릴 — 조금 뚫고 살짝만 후퇴',G74:'역 탭 사이클',G76:'정밀 보링',G80:'고정 사이클 취소',G81:'드릴 사이클 — 한 번에 뚫기',G82:'카운터보링 — 바닥에서 잠깐 멈춤',G83:'심공 드릴 — 조금 뚫고 R점까지 빠지기 반복',G84:'탭 사이클 — 들어가고 역회전으로 나오기',G85:'보링 — 절삭 이송으로 들어가고 나오기',G86:'보링 (주축 정지 후 급속 복귀)',
+  G90:'절대 좌표',G91:'증분 좌표',G98:'고정 사이클 후 초기점 복귀',G99:'고정 사이클 후 R점 복귀',M03:'주축 정회전',M04:'주축 역회전',M05:'주축 정지',M06:'공구 교환',M08:'절삭유 켜기',M09:'절삭유 끄기',M30:'프로그램 끝'}};
+const REF=[
+ {cls:'lathe',title:'CNC 선반에서 주로 쓰는 코드',tag:'선반',groups:[
+  ['좌표·회전',['G50','G96','G97','G98','G99']],
+  ['단순 사이클 (한 층씩)',['G90:g90','G94:g90','G92:g92','G32']],
+  ['복합 사이클 (자동으로 여러 층)',['G71:g71','G72:g72','G73:g73','G70:g71','G76:g76','G74','G75']],
+  ['인선 보정',['G40','G41','G42']]]},
+ {cls:'mill',title:'머시닝센터에서 주로 쓰는 코드',tag:'머시닝센터',groups:[
+  ['좌표·평면·보정',['G90','G91','G17','G54','G43','G49','G41','G42','G40']],
+  ['구멍 고정 사이클',['G81:g81','G82:g82','G83:g83','G73:g73m','G84:g84','G85:g84','G86','G76','G98','G99','G80']],
+  ['공구',['M06']]]},
+ {cls:'both',title:'둘 다 쓰는 기본 코드',tag:'공통',groups:[
+  ['이동',['G00:g01','G01:g01','G02:g01','G03:g01','G04','G28']],
+  ['보조 기능 (M코드)',['M03','M04','M05','M08','M09','M30']]]},
+];
+
+// ═════════ 해석기 ═════════
+const RE_W=/([A-Z])\s*([+-]?\d*\.?\d*)/g;
+function parse(code){return code.split('\n').map((raw,line)=>{let t=raw.toUpperCase().replace(/\(.*?\)/g,'').replace(/;.*$/,'').replace(/%/,'').trim();
+  const b={line,raw,G:[],M:[],w:{}};if(!t||/^O\d+/.test(t)&&!/[GXZ]/.test(t.replace(/^O\d+/,'')))return b;
+  for(const m of t.matchAll(RE_W)){const L=m[1],v=m[2];if(v===''||v==='+'||v==='-')continue;const n=parseFloat(v);
+    if(L==='G')b.G.push(Math.round(n*10)/10);else if(L==='M')b.M.push(Math.round(n));else if(L==='N')b.N=Math.round(n);else if(L!=='O')b.w[L]=n}
+  return b})}
+const has=(b,...k)=>k.some(x=>x in b.w);
+const fmt=v=>(Math.round(v*1000)/1000).toFixed(3);
+
+function arcPts(a,b,cw,R,I,J,h){ // a,b: {u,v} 평면 좌표. 반환: 중간점들(끝점 포함)
+  let cx,cy;
+  if(R!==undefined){const dx=b.u-a.u,dy=b.v-a.v,d=Math.hypot(dx,dy);if(d<1e-9)return[b];let r=Math.abs(R);if(r<d/2)r=d/2;
+    const hh=Math.sqrt(Math.max(0,r*r-d*d/4)),mx=(a.u+b.u)/2,my=(a.v+b.v)/2,nx=-dy/d,ny=dx/d;
+    let s=cw?-1:1;if(R<0)s=-s;cx=mx+s*nx*hh;cy=my+s*ny*hh}
+  else{cx=a.u+(I||0);cy=a.v+(J||0)}
+  const r=Math.hypot(a.u-cx,a.v-cy);let a0=Math.atan2(a.v-cy,a.u-cx),a1=Math.atan2(b.v-cy,b.u-cx);
+  if(cw){while(a1>=a0-1e-9)a1-=2*Math.PI}else{while(a1<=a0+1e-9)a1+=2*Math.PI}
+  const n=Math.max(6,Math.ceil(Math.abs(a1-a0)*r/(h||.5))),out=[];
+  for(let i=1;i<=n;i++){const t=a0+(a1-a0)*i/n;out.push({u:cx+r*Math.cos(t),v:cy+r*Math.sin(t)})}out[out.length-1]={u:b.u,v:b.v};return out}
+
+// ── 선반 ── 좌표: x=지름, z
+function runLathe(B){
+  const M=[],W=[];let pos=null,mot=0,F=0.2,lastF=0.2,cyc=null,p71=null,p72=null,p73=null,p76=null;
+  const idxN={};B.forEach((b,i)=>{if(b.N!==undefined)idxN[b.N]=i});
+  const mv=(type,to,blk,note,extra)=>{if(!pos){pos={...to};return}if(Math.abs(pos.x-to.x)<1e-9&&Math.abs(pos.z-to.z)<1e-9&&type!=='dwell')return;M.push({type,a:{...pos},b:{...to},blk,note,...extra});pos={...to}};
+  // P~Q 윤곽을 점 목록으로 (시작점 A 포함)
+  function contour(P,Q,A,blkCycle){const i0=idxN[P],i1=idxN[Q];if(i0===undefined||i1===undefined){W.push(`${B[blkCycle].line+1}행: N${P}~N${Q} 블록을 찾을 수 없어요`);return null}
+    const pts=[{x:A.x,z:A.z,blk:B[i0].line,rapid:false}];let p={...A},m=1;
+    for(let i=i0;i<=i1;i++){const b=B[i];for(const g of b.G)if([0,1,2,3].includes(g))m=g;
+      if(!has(b,'X','Z','U','W'))continue;const t={x:'X'in b.w?b.w.X:p.x+(b.w.U||0),z:'Z'in b.w?b.w.Z:p.z+(b.w.W||0)};
+      if(m===2||m===3){arcPts({u:p.z,v:p.x/2},{u:t.z,v:t.x/2},m===2,b.w.R,b.w.K,b.w.I,.3).forEach(q=>pts.push({x:q.v*2,z:q.u,blk:b.line}))}
+      else pts.push({x:t.x,z:t.z,blk:b.line,rapid:m===0});p=t}
+    return{pts,end:i1}}
+  const shift=(pts,dx,dz)=>pts.map(p=>({...p,x:p.x+dx,z:p.z+dz}));
+  function follow(pts,from,note,F){for(let i=1;i<pts.length;i++)mv(i===1&&pts[i].rapid?'rapid':'feed',{x:pts[i].x,z:pts[i].z},pts[i].blk,note)}
+  const crossX=(pts,xl)=>{for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if((a.x-xl)*(b.x-xl)<=0&&a.x!==b.x)return a.z+(xl-a.x)/(b.x-a.x)*(b.z-a.z)}return null};
+  const crossZ=(pts,zl)=>{for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if((a.z-zl)*(b.z-zl)<=0&&a.z!==b.z)return a.x+(zl-a.z)/(b.z-a.z)*(b.x-a.x)}return null};
+  let pc=0;
+  while(pc<B.length){const b=B[pc],L=b.line,g=b.G;let jump=null;
+    for(const x of g)if([0,1,2,3,32].includes(x)){mot=x;cyc=null}
+    if('F'in b.w)F=b.w.F;
+    const T=()=>({x:'X'in b.w?b.w.X:pos?pos.x+(b.w.U||0):0,z:'Z'in b.w?b.w.Z:pos?pos.z+(b.w.W||0):0});
+    if(g.includes(71)){if(!('P'in b.w)){p71={d:b.w.U||1,e:b.w.R||.5}}else{const A={...pos},c=contour(b.w.P,b.w.Q,A,pc);if(c){const d=p71||{d:1,e:.5},dx=b.w.U||0,dz=b.w.W||0;
+      const C=shift(c.pts.slice(1),dx,dz);C.unshift({x:A.x,z:C[0].z});const xA=C[1].x;let k=1,x=A.x-2*d.d;
+      for(let i=2;i<C.length;i++)if(C[i].x<C[i-1].x-1e-6){W.push(`${L+1}행: G71 윤곽은 X가 계속 커져야 해요 (Type I). 오목한 모양은 G73을 쓰세요`);break}
+      while(x>xA+1e-6){const zc=crossX(C.slice(1),x);if(zc===null)break;mv('rapid',{x,z:A.z},L,`G71 황삭 ${k}층: X${x.toFixed(1)}로 내려가기`);mv('feed',{x,z:zc},L,`G71 황삭 ${k}층: Z${zc.toFixed(2)}까지 깎기`);
+        mv('feed',{x:x+2*d.e,z:zc+d.e},L,`G71 황삭 ${k}층: 45° 후퇴 (R${d.e})`);mv('rapid',{x:x+2*d.e,z:A.z},L,`G71 황삭 ${k}층: 시작 Z로 복귀`);k++;x-=2*d.d}
+      mv('rapid',{x:C[1].x,z:C[1].z},L,'G71 마지막: 정삭 여유를 남기고 윤곽 따라가기');for(let i=2;i<C.length;i++)mv('feed',C[i],C[i].blk,'G71 마지막 윤곽 패스 (정삭 여유 남김)');
+      mv('rapid',{x:Math.max(pos.x,A.x),z:pos.z},L,'시작점으로 복귀');mv('rapid',A,L,'시작점으로 복귀');jump=c.end}}}
+    else if(g.includes(72)){if(!('P'in b.w)){p72={d:b.w.W||1,e:b.w.R||.5}}else{const A={...pos},c=contour(b.w.P,b.w.Q,A,pc);if(c){const d=p72||{d:1,e:.5},dx=b.w.U||0,dz=b.w.W||0;
+      const C=shift(c.pts.slice(1),dx,dz);const zA=C[0].z;let k=1,z=A.z-d.d;
+      while(z>zA+1e-6){const xc=crossZ(C,z);if(xc===null)break;mv('rapid',{x:A.x,z},L,`G72 황삭 ${k}층: Z${z.toFixed(1)}로 이동`);mv('feed',{x:xc,z},L,`G72 황삭 ${k}층: X${xc.toFixed(2)}까지 단면 깎기`);
+        mv('feed',{x:xc+2*d.e,z:z+d.e},L,`G72 황삭 ${k}층: 45° 후퇴`);mv('rapid',{x:A.x,z:z+d.e},L,`G72 황삭 ${k}층: 바깥으로 복귀`);k++;z-=d.d}
+      mv('rapid',{x:A.x,z:C[0].z},L,'G72 마지막: 윤곽 따라가기');for(let i=1;i<C.length;i++)mv('feed',C[i],C[i].blk,'G72 마지막 윤곽 패스 (정삭 여유 남김)');
+      mv('rapid',{x:A.x,z:pos.z},L,'시작점으로 복귀');mv('rapid',A,L,'시작점으로 복귀');jump=c.end}}}
+    else if(g.includes(73)){if(!('P'in b.w)){p73={i:b.w.U||0,k:b.w.W||0,d:Math.max(1,Math.round(b.w.R||1))}}else{const A={...pos},c=contour(b.w.P,b.w.Q,A,pc);if(c){const d=p73||{i:2,k:0,d:3},u=b.w.U||0,w=b.w.W||0;
+      for(let n=1;n<=d.d;n++){const f=d.d===1?0:(d.d-n)/(d.d-1),C=shift(c.pts.slice(1),2*d.i*f+u,d.k*f+w);
+        mv('rapid',C[0],L,`G73 ${n}/${d.d}회: 모양을 ${(d.i*f).toFixed(2)}mm 바깥에 두고 시작`);for(let i=1;i<C.length;i++)mv('feed',C[i],C[i].blk,`G73 ${n}/${d.d}회: 모양 그대로 따라 깎기`);
+        mv('rapid',{x:Math.max(pos.x,A.x),z:pos.z},L,`G73 ${n}/${d.d}회: 복귀`);mv('rapid',A,L,`G73 ${n}/${d.d}회: 복귀`)}jump=c.end}}}
+    else if(g.includes(70)){const A={...pos},c=contour(b.w.P,b.w.Q,A,pc);if(c){const C=c.pts;for(let i=1;i<C.length;i++)mv(C[i].rapid&&i===1?'rapid':'feed',C[i],C[i].blk,'G70 정삭: 최종 치수로 한 번 따라 깎기');
+      mv('rapid',{x:Math.max(pos.x,A.x),z:pos.z},L,'G70 끝: 시작점 복귀');mv('rapid',A,L,'G70 끝: 시작점 복귀')}}
+    else if(g.includes(76)){if(!has(b,'X','Z','U','W')){const P=Math.round(b.w.P||10060);p76={m:Math.max(1,Math.floor(P/10000)),a:P%100,dmin:(b.w.Q||50)/1000,dfin:b.w.R||0}}
+      else{const A={...pos},t=T(),p=p76||{m:1,a:60,dmin:.05,dfin:0},k=(b.w.P||1000)/1000,dd=(b.w.Q||300)/1000,Lf=b.w.F||lastF,tn=Math.tan(p.a/2*Math.PI/180);
+       const depths=[];let n=1,prev=0;while(true){let dep=dd*Math.sqrt(n);if(dep-prev<p.dmin)dep=prev+p.dmin;if(dep>=k-p.dfin){if(k-p.dfin>prev+1e-6)depths.push(k-p.dfin);break}depths.push(dep);prev=dep;n++}
+       for(let j=0;j<p.m;j++)depths.push(k);
+       depths.forEach((dep,i)=>{const x=t.x+2*(k-dep),s=dep*tn*.5,lab=i<depths.length-p.m?`G76 ${i+1}번째 절입: 깊이 ${dep.toFixed(3)}mm`:`G76 마무리 패스: 깊이 ${k.toFixed(3)}mm`;
+         mv('rapid',{x,z:A.z+s},L,lab);mv('thread',{x,z:t.z+s},L,lab+` (리드 ${Lf})`,{pitch:Lf,zref:A.z+s});mv('rapid',{x:A.x,z:t.z+s},L,'나사: 빠지기');mv('rapid',A,L,'나사: 시작점 복귀')});}}
+    else if(g.some(x=>[90,92,94].includes(x))||(cyc&&has(b,'X','Z','U','W')&&!g.some(x=>[0,1,2,3].includes(x)))){
+      if(g.some(x=>[90,92,94].includes(x))){cyc={g:g.find(x=>[90,92,94].includes(x)),A:{...pos},X:pos.x,Z:pos.z,R:0}}
+      const A=cyc.A,t=T();if('X'in b.w||'U'in b.w)cyc.X=t.x;if('Z'in b.w||'W'in b.w)cyc.Z=t.z;if('R'in b.w)cyc.R=b.w.R;const X=cyc.X,Z=cyc.Z;pos={...A};
+      if(cyc.g===90){mv('rapid',{x:X+2*cyc.R,z:A.z},L,`G90: X${X}로 내려가기`);mv('feed',{x:X,z:Z},L,`G90: Z${Z}까지 깎기`);mv('feed',{x:A.x,z:Z},L,'G90: 바깥으로 빠지기');mv('rapid',A,L,'G90: 시작점 복귀')}
+      if(cyc.g===94){mv('rapid',{x:A.x,z:Z},L,`G94: Z${Z}로 이동`);mv('feed',{x:X,z:Z},L,`G94: X${X}까지 단면 깎기`);mv('feed',{x:X,z:A.z},L,'G94: 앞으로 빠지기');mv('rapid',A,L,'G94: 시작점 복귀')}
+      if(cyc.g===92){mv('rapid',{x:X,z:A.z},L,`G92: X${X}로 절입`);mv('thread',{x:X,z:Z},L,`G92: 나사 깎기 (리드 ${F})`,{pitch:F,zref:A.z});mv('rapid',{x:A.x,z:Z},L,'G92: 빠지기');mv('rapid',A,L,'G92: 시작점 복귀')}}
+    else if(g.includes(4)){if(pos)M.push({type:'dwell',a:{...pos},b:{...pos},blk:L,note:'G04 휴지',sec:(b.w.X||b.w.U||(b.w.P||500)/1000)})}
+    else if(g.includes(28)){/* 원점 복귀: 표시 생략 */}
+    else if(has(b,'X','Z','U','W')&&!g.includes(50)){const t=T();
+      if((mot===2||mot===3)&&pos){arcPts({u:pos.z,v:pos.x/2},{u:t.z,v:t.x/2},mot===2,b.w.R,b.w.K,b.w.I,.3).forEach(q=>mv('feed',{x:q.v*2,z:q.u},L,mot===2?'G02 시계 방향 원호':'G03 반시계 방향 원호'))}
+      else if(mot===32)mv('thread',t,L,'G32 나사 한 줄 깎기',{pitch:F,zref:pos?pos.z:t.z});
+      else mv(mot===0?'rapid':'feed',t,L,mot===0?'G00 급속 이동':'G01 직선 절삭')}
+    if('F'in b.w)lastF=b.w.F;
+    pc=jump!==null?jump+1:pc+1}
+  return{M,W}}
+
+// ── 머시닝센터 ── 좌표 x,y,z
+function runMill(B){
+  const M=[],W=[];let pos=null,mot=0,abs=true,cyc=null,ret=98,init=null;
+  const mv=(type,to,blk,note,extra)=>{if(!pos){pos={...to};return}if(type!=='dwell'&&Math.hypot(pos.x-to.x,pos.y-to.y,pos.z-to.z)<1e-9)return;M.push({type,a:{...pos},b:{...to},blk,note,...extra});pos={...to}};
+  const dwell=(blk,s,note)=>{if(pos)M.push({type:'dwell',a:{...pos},b:{...pos},blk,note,sec:s})};
+  for(const b of B){const g=b.G,L=b.line;
+    if(g.includes(90))abs=true;if(g.includes(91))abs=false;if(g.includes(98))ret=98;if(g.includes(99))ret=99;
+    for(const x of g)if([0,1,2,3].includes(x)){mot=x;cyc=null}
+    if(g.includes(80)){cyc=null}
+    const cg=g.find(x=>[73,81,82,83,84,85,86,89].includes(x));
+    const T=()=>{const p=pos||{x:0,y:0,z:50};return abs?{x:b.w.X??p.x,y:b.w.Y??p.y,z:b.w.Z??p.z}:{x:p.x+(b.w.X||0),y:p.y+(b.w.Y||0),z:p.z+(b.w.Z||0)}};
+    if(g.includes(28)||g.includes(91)&&g.includes(28))continue;
+    if(cg){if(!pos)pos={x:0,y:0,z:50};cyc={g:cg,Z:b.w.Z,R:b.w.R??pos.z,Q:b.w.Q||0,P:b.w.P||0,init:pos.z};if(!abs)W.push(`${L+1}행: 고정 사이클은 G90(절대)로만 보여줘요`)}
+    if(cyc&&(cg||has(b,'X','Y'))){const p=pos,x=abs?b.w.X??p.x:p.x+(b.w.X||0),y=abs?b.w.Y??p.y:p.y+(b.w.Y||0),c=cyc,R=c.R,Z=c.Z,nm='G'+c.g;
+      if('Z'in b.w&&!cg)c.Z=b.w.Z;
+      mv('rapid',{x,y,z:p.z},L,`${nm}: 구멍 위치 X${x} Y${y}로 이동`);mv('rapid',{x,y,z:R},L,`${nm}: R점(Z${R})까지 급속 하강`);
+      if(c.g===83&&c.Q>0){let d=R;const cl=1;let k=1;while(d>Z+1e-6){const nd=Math.max(Z,d-c.Q);if(d<R)mv('rapid',{x,y,z:d+cl},L,`G83 ${k}번째: 직전 깊이 바로 위까지 급속`);mv('feed',{x,y,z:nd},L,`G83 ${k}번째: Q${c.Q}만큼 뚫기 (Z${nd.toFixed(1)})`);if(nd>Z+1e-6)mv('rapid',{x,y,z:R},L,`G83 ${k}번째: R점까지 빠져 칩 배출`);d=nd;k++}}
+      else if(c.g===73&&c.Q>0){let d=R,k=1;while(d>Z+1e-6){const nd=Math.max(Z,d-c.Q);mv('feed',{x,y,z:nd},L,`G73 ${k}번째: Q${c.Q}만큼 뚫기`);if(nd>Z+1e-6)mv('rapid',{x,y,z:nd+.5},L,`G73 ${k}번째: 0.5mm만 살짝 후퇴 (칩 끊기)`);d=nd;k++}}
+      else mv('feed',{x,y,z:Z},L,c.g===84?'G84: 탭 들어가기 (회전·이송 동기)':`${nm}: Z${Z}까지 절삭 이송`);
+      if(c.g===82||c.g===89)dwell(L,Math.max(.3,c.P/1000),`${nm}: 바닥에서 ${c.P/1000}초 멈춤`);
+      if(c.g===84){dwell(L,.3,'G84: 바닥에서 주축 역회전');mv('feed',{x,y,z:R},L,'G84: 역회전하며 빠져나오기')}
+      else if(c.g===85||c.g===89)mv('feed',{x,y,z:R},L,`${nm}: 절삭 이송으로 빠져나오기`);
+      const rz=ret===98?Math.max(c.init,R):R;mv('rapid',{x,y,z:rz},L,ret===98?`G98: 초기점(Z${rz})으로 복귀`:`G99: R점(Z${R})으로 복귀`);continue}
+    if(g.includes(4)){dwell(L,(b.w.P||500)/1000,'G04 휴지');continue}
+    if(has(b,'X','Y','Z')){const t=T();
+      if((mot===2||mot===3)&&pos){const pts=arcPts({u:pos.x,v:pos.y},{u:t.x,v:t.y},mot===2,b.w.R,b.w.I,b.w.J,.5),z0=pos.z;pts.forEach((q,i)=>mv('feed',{x:q.u,y:q.v,z:z0+(t.z-z0)*(i+1)/pts.length},L,mot===2?'G02 시계 방향 원호':'G03 반시계 방향 원호'))}
+      else mv(mot===0?'rapid':'feed',t,L,mot===0?'G00 급속 이동':'G01 직선 절삭')}}
+  return{M,W}}
+
+// ═════════ 화면 ═════════
+const cv=$('#cv'),g=cv.getContext('2d');let mode='lathe',ex=null,blocks=[],moves=[],total=0,t=0,playing=false,stopAt=null,speed=1;
+let stock={},tool={d:8,k:'drill'},layer=null,layer2=null,done={i:0,f:0},view=null;
+const RAPID={lathe:120,mill:220},FEED={lathe:22,mill:55};
+function build(){const code=$('#ed').value;blocks=parse(code).filter(b=>b.G.length||b.M.length||Object.keys(b.w).length);
+  const r=(mode==='lathe'?runLathe:runMill)(blocks);moves=r.M;let tt=0;
+  moves.forEach(m=>{const d=mode==='lathe'?Math.hypot(m.b.x/2-m.a.x/2,m.b.z-m.a.z):Math.hypot(m.b.x-m.a.x,m.b.y-m.a.y,m.b.z-m.a.z);m.len=d;
+    m.dur=m.type==='dwell'?m.sec:m.type==='rapid'?d/RAPID[mode]+.04:m.type==='thread'?d/(FEED[mode]*1.6)+.02:d/FEED[mode]+.01;m.t0=tt;tt+=m.dur;m.t1=tt});
+  total=tt;t=0;playing=false;stopAt=null;$('#warn').textContent=r.W.join('\n');renderCode();fit();resetLayer();updPlay()}
+function renderCode(){const lines=$('#ed').value.split('\n');
+  $('#code').innerHTML=lines.map((l,i)=>{const cm=/^\s*\(.*\)\s*$|^\s*%|^\s*O\d+\s*(\(.*\))?\s*$/i.test(l);const h=l.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/(\(.*?\))/g,'<span class="n">$1</span>').replace(/\b(G\d+\.?\d*)/gi,'<span class="g">$1</span>').replace(/\b(M\d+)/gi,'<span class="m">$1</span>').replace(/^(N\d+)/i,'<span class="n">$1</span>');
+    return`<div data-n="${i+1}" data-l="${i}"${cm?' class="cmt"':''}>${h||' '}</div>`}).join('');
+  $$('#code div').forEach(d=>d.onclick=()=>{const l=+d.dataset.l,m=moves.find(m=>m.blk===l);if(m){t=m.t0;playing=false;updPlay()}})}
+// 좌표 변환
+function fit(){const W=cv.clientWidth,H=cv.clientHeight,dpr=devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);
+  if(mode==='lathe'){const R=stock.D/2,L=stock.L;let zmax=8,rmax=R+8;moves.forEach(m=>{zmax=Math.max(zmax,Math.min(m.b.z,30));rmax=Math.max(rmax,Math.min(m.b.x/2,R+28))});
+    const z0=-L-24,z1=zmax+10,r0=-R-8,r1=rmax+14,s=Math.min((W-20)/(z1-z0),(H-20)/(r1-r0));view={s,ox:10+((W-20)-(z1-z0)*s)/2-z0*s,oy:10+((H-20)-(r1-r0)*s)/2+r1*s}}
+  else{const S=stock,gap=36,x0=-18,x1=S.W+18,y0=-18,y1=S.H+18,zz0=-S.T-10,zz1=26;const s=Math.min((W-30)/(x1-x0),(H-gap-30)/((y1-y0)+(zz1-zz0)));
+    const ox=15+((W-30)-(x1-x0)*s)/2-x0*s;view={s,ox,oyT:15+y1*s,oyF:15+(y1-y0)*s+gap+zz1*s,topH:(y1-y0)*s}}}
+const P=(z,r)=>[view.ox+z*view.s,view.oy-r*view.s];
+const PT=(x,y)=>[view.ox+x*view.s,view.oyT-y*view.s],PF=(x,z)=>[view.ox+x*view.s,view.oyF-z*view.s];
+function mk(){const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;const x=c.getContext('2d');x.setTransform(cv.width/cv.clientWidth,0,0,cv.height/cv.clientHeight,0,0);return[c,x]}
+// 공구 모양 (선반: 팁 기준, 단위 mm, [z,r])
+const INS=[[0,0],[.33,6.24],[.33,120],[5.33,120],[5.33,9.55],[5.03,3.32]] /* 인서트 + 그 위(홀더 쪽)는 모두 제거로 본다 */,THR=[[0,0],[1.73,3],[-1.73,3]];
+function resetLayer(){done={i:0,f:0};
+  if(mode==='lathe'){const[c,x]=mk();layer=c;const R=stock.D/2;x.fillStyle='#b8c2cc';x.beginPath();const a=P(-stock.L-14,0),b=P(0,R);x.rect(a[0],b[1],b[0]-a[0],a[1]-b[1]);x.fill();
+    const gr=x.createLinearGradient(0,b[1],0,a[1]);gr.addColorStop(0,'rgba(255,255,255,.35)');gr.addColorStop(.5,'rgba(255,255,255,0)');gr.addColorStop(1,'rgba(0,0,0,.18)');x.fillStyle=gr;x.fill();layer.x=x}
+  else{const[c,x]=mk();layer=c;x.fillStyle='#cfd5dc';const a=PT(0,stock.H),b=PT(stock.W,0);x.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);layer.x=x;
+    const[c2,x2]=mk();layer2=c2;x2.fillStyle='#b8c2cc';const f=PF(0,0),f2=PF(stock.W,-stock.T);x2.fillRect(f[0],f[1],f2[0]-f[0],f2[1]-f[1]);layer2.x=x2}}
+function stampL(m,u0,u1){const x=layer.x;x.globalCompositeOperation='destination-out';x.fillStyle='#000';
+  if(m.type==='thread'){const p=m.pitch||1.5,za=m.a.z,zb=m.b.z,dir=Math.sign(zb-za)||-1,zs=za+(zb-za)*u0,ze=za+(zb-za)*u1;
+    for(let k=0;k<2000;k++){const z=m.zref+dir*k*p;if(dir<0?z<Math.min(zs,ze)-1e-6:z>Math.max(zs,ze)+1e-6)break;if(dir<0?z>Math.max(zs,ze)+1e-6:z<Math.min(zs,ze)-1e-6)continue;
+      const r=m.a.x/2;x.beginPath();THR.forEach(([dz,dr],i)=>{const q=P(z+dz,r+dr);i?x.lineTo(...q):x.moveTo(...q)});x.closePath();x.fill()}}
+  else{const n=Math.max(1,Math.ceil(m.len*(u1-u0)/.2));for(let i=0;i<=n;i++){const u=u0+(u1-u0)*i/n,z=m.a.z+(m.b.z-m.a.z)*u,r=(m.a.x+(m.b.x-m.a.x)*u)/2;
+    x.beginPath();INS.forEach(([dz,dr],k)=>{const q=P(z+dz,r+dr);k?x.lineTo(...q):x.moveTo(...q)});x.closePath();x.fill()}}
+  x.globalCompositeOperation='source-over'}
+function stampM(m,u0,u1){const rr=tool.d/2,x=layer.x,x2=layer2.x,n=Math.max(1,Math.ceil(m.len*(u1-u0)/.4));
+  for(let i=0;i<=n;i++){const u=u0+(u1-u0)*i/n,px=m.a.x+(m.b.x-m.a.x)*u,py=m.a.y+(m.b.y-m.a.y)*u,pz=m.a.z+(m.b.z-m.a.z)*u;if(pz>=-1e-6)continue;
+    const dep=Math.min(1,-pz/stock.T),l=Math.round(185-130*dep);x.globalCompositeOperation='darken';x.fillStyle=`rgb(${l},${l+4},${l+10})`;const c=PT(px,py);x.beginPath();x.arc(c[0],c[1],rr*view.s,0,7);x.fill();
+    x2.globalCompositeOperation='destination-out';x2.beginPath();const tip=tool.k==='drill'?rr*.6:0;[[px-rr,2],[px-rr,pz+tip],[px,pz],[px+rr,pz+tip],[px+rr,2]].forEach((q,k)=>{const p=PF(q[0],q[1]);k?x2.lineTo(...p):x2.moveTo(...p)});x2.closePath();x2.fill()}
+  x.globalCompositeOperation=x2.globalCompositeOperation='source-over'}
+function advance(i,f){if(i<done.i||(i===done.i&&f<done.f-1e-9))resetLayer();
+  const st=mode==='lathe'?stampL:stampM;
+  while(done.i<i||(done.i===i&&done.f<f)){const m=moves[done.i];if(!m)break;const to=done.i<i?1:f;if(m.type!=='rapid'&&m.type!=='dwell')st(m,done.f,to);if(done.i<i){done.i++;done.f=0}else done.f=f}}
+function at(tt){if(!moves.length)return{i:0,f:0,m:null};let lo=0,hi=moves.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(moves[mid].t1<tt)lo=mid+1;else hi=mid}const m=moves[lo];return{i:lo,f:m.dur?Math.min(1,Math.max(0,(tt-m.t0)/m.dur)):1,m}}
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const COL={rapid:'#ff6b6b',feed:'#4dabf7',thread:'#ffa94d'};
+function draw(){const W=cv.clientWidth,H=cv.clientHeight;g.clearRect(0,0,W,H);const s=at(t);advance(s.i,s.f);
+  const cur=s.m?{x:s.m.a.x+(s.m.b.x-s.m.a.x)*s.f,y:(s.m.a.y??0)+((s.m.b.y??0)-(s.m.a.y??0))*s.f,z:s.m.a.z+(s.m.b.z-s.m.a.z)*s.f}:null;
+  if(mode==='lathe')drawLathe(s,cur);else drawMill(s,cur);
+  // HUD·정보
+  if(s.m){$('#hud').innerHTML=mode==='lathe'?`X ${fmt(cur.x)}  (지름)<br>Z ${fmt(cur.z)}<br><b style="color:${COL[s.m.type]||'#aaa'}">${{rapid:'급속',feed:'절삭',thread:'나사',dwell:'휴지'}[s.m.type]}</b>`:`X ${fmt(cur.x)}<br>Y ${fmt(cur.y)}<br>Z ${fmt(cur.z)}<br><b style="color:${COL[s.m.type]||'#aaa'}">${{rapid:'급속',feed:'절삭',dwell:'휴지'}[s.m.type]||''}</b>`;
+    const ln=s.m.blk;if(ln!==draw.ln){draw.ln=ln;$$('#code div').forEach(d=>d.classList.toggle('cur',+d.dataset.l===ln));const e=$(`#code div[data-l="${ln}"]`);e&&e.scrollIntoView({block:'nearest'});
+      const raw=$('#ed').value.split('\n')[ln]||'',b=parse(raw)[0],ds=D[mode];
+      const items=[...b.G.map(x=>'G'+String(x).padStart(2,'0')),...b.M.map(x=>'M'+String(x).padStart(2,'0'))].filter(k=>ds[k]).map(k=>`<b>${k}</b> ${ds[k]}`);
+      $('#info').innerHTML=`<div class="blk">${raw.replace(/</g,'&lt;')}</div>${items.length?`<div class="ex">${items.join('<br>')}</div>`:''}<div class="sub" id="sub"></div>`}
+    const sb=$('#sub');if(sb)sb.textContent='▸ '+(s.m.note||'')}
+  $('#tl').value=total?Math.round(t/total*1000):0}
+function drawLathe(s,cur){const R=stock.D/2,L=stock.L,dk=document.documentElement.dataset.t!=='light';
+  // 척
+  const c0=P(-L-24,R+14),c1=P(-L-8,-R-14);g.fillStyle=dk?'#3b4654':'#8a96a3';g.fillRect(c0[0],c0[1],c1[0]-c0[0],c1[1]-c0[1]);
+  [1,-1].forEach(sg=>{const a=P(-L-10,sg*(R+9)),b=P(-L-2,sg*R);g.fillStyle=dk?'#5c6b7a':'#6c7a88';g.fillRect(Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]))});
+  // 소재 (위 절반 + 거울)
+  g.drawImage(layer,0,0,cv.clientWidth,cv.clientHeight);const ax=P(0,0);g.save();g.translate(0,ax[1]*2);g.scale(1,-1);g.globalAlpha=.85;g.drawImage(layer,0,0,cv.clientWidth,cv.clientHeight);g.restore();
+  // 중심선
+  g.strokeStyle=css('--mut');g.setLineDash([14,5,3,5]);g.lineWidth=1;const l0=P(-L-30,0),l1=P(40,0);g.beginPath();g.moveTo(...l0);g.lineTo(...l1);g.stroke();g.setLineDash([]);
+  // 경로
+  pathDraw((m)=>[P(m.a.z,m.a.x/2),P(m.b.z,m.b.x/2)],s);
+  // 원점 표시
+  const o=P(0,0);g.fillStyle=css('--ac');g.beginPath();g.arc(o[0],o[1],4,0,7);g.fill();g.font='12px system-ui';g.fillText('원점 (X0 Z0)',o[0]+6,o[1]+16);
+  // 공구
+  if(cur){const r=cur.x/2,th=s.m&&s.m.type==='thread',shape=th?THR:INS;g.save();
+    const h0=P(cur.z+(th?-2:1.5),r+(th?3:5)),h1=P(cur.z+(th?2:7.5),r+60);g.fillStyle=dk?'#6b7785':'#7d8996';g.fillRect(h0[0],h1[1],h1[0]-h0[0],h0[1]-h1[1]);
+    g.beginPath();shape.forEach(([dz,dr],k)=>{const q=P(cur.z+dz,r+dr);k?g.lineTo(...q):g.moveTo(...q)});g.closePath();g.fillStyle='#fcc419';g.fill();g.strokeStyle='#222';g.lineWidth=1;g.stroke();
+    if(s.m&&s.m.type!=='rapid'&&s.m.type!=='dwell'&&playing){for(let k=0;k<6;k++){const a=Math.random()*1.6+.2,d=Math.random()*14;const q=P(cur.z+Math.cos(a)*d*.3+1,r+Math.sin(a)*d*.25+1);g.fillStyle=k%2?'#ffd8a8':'#ffa94d';g.fillRect(q[0],q[1],2.5,2.5)}}g.restore()}
+  // 스핀들 회전 표시
+  const sp=P(-L-16,R+20);g.fillStyle=css('--mut');g.font='12px system-ui';g.fillText('주축 ⟳',sp[0]-20,sp[1]-4)}
+function drawMill(s,cur){const S=stock,dk=document.documentElement.dataset.t!=='light';
+  g.font='13px system-ui';g.fillStyle=css('--mut');const tl=PT(0,S.H);g.fillText('위에서 본 모습 (XY)',tl[0],tl[1]-8);const fl=PF(0,0);g.fillText('앞에서 본 단면 (XZ)',fl[0],fl[1]-30);
+  g.drawImage(layer,0,0,cv.clientWidth,cv.clientHeight);g.drawImage(layer2,0,0,cv.clientWidth,cv.clientHeight);
+  g.strokeStyle=css('--line');g.lineWidth=1;const a=PT(0,S.H),b=PT(S.W,0);g.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
+  // 원점
+  const o=PT(0,0);g.fillStyle=css('--ac');g.beginPath();g.arc(o[0],o[1],4,0,7);g.fill();g.fillText('원점',o[0]+6,o[1]+16);
+  const zf=PF(-14,0),zf2=PF(S.W+14,0);g.strokeStyle=css('--mut');g.setLineDash([6,4]);g.beginPath();g.moveTo(...zf);g.lineTo(...zf2);g.stroke();g.setLineDash([]);g.fillText('Z0',zf[0]-2,zf[1]-4);
+  // 경로: 위·앞
+  pathDraw(m=>[PT(m.a.x,m.a.y),PT(m.b.x,m.b.y)],s);pathDraw(m=>[PF(m.a.x,Math.min(m.a.z,26)),PF(m.b.x,Math.min(m.b.z,26))],s);
+  if(cur){const rr=tool.d/2*view.s,c=PT(cur.x,cur.y);g.strokeStyle='#fcc419';g.lineWidth=2.5;g.beginPath();g.arc(c[0],c[1],rr,0,7);g.stroke();g.beginPath();g.moveTo(c[0]-rr-6,c[1]);g.lineTo(c[0]+rr+6,c[1]);g.moveTo(c[0],c[1]-rr-6);g.lineTo(c[0],c[1]+rr+6);g.lineWidth=1;g.stroke();
+    // 앞: 공구
+    const z=Math.min(cur.z,26),tip=tool.k==='drill'?tool.d/2*.6:0,pts=[[cur.x-tool.d/2,z+40],[cur.x-tool.d/2,z+tip],[cur.x,z],[cur.x+tool.d/2,z+tip],[cur.x+tool.d/2,z+40]];
+    g.save();const top=PF(0,26);g.beginPath();g.rect(0,top[1]-4,cv.clientWidth,cv.clientHeight);g.clip();g.beginPath();pts.forEach((q,k)=>{const p=PF(q[0],q[1]);k?g.lineTo(...p):g.moveTo(...p)});g.closePath();
+    g.fillStyle='#fcc419';g.fill();g.strokeStyle='#222';g.stroke();if(tool.k==='drill'){g.strokeStyle='rgba(0,0,0,.35)';for(let k=0;k<5;k++){const y1=z+tip+k*5+((t*30)%5);const p1=PF(cur.x-tool.d/2,y1),p2=PF(cur.x+tool.d/2,y1+3);g.beginPath();g.moveTo(...p1);g.lineTo(...p2);g.stroke()}}g.restore()}}
+function pathDraw(fn,s){g.lineCap='round';
+  for(let pass=0;pass<2;pass++)moves.forEach((m,i)=>{if(m.type==='dwell')return;const past=i<s.i||(i===s.i);if(pass===0&&past||pass===1&&!past)return;
+    let[a,b]=fn(m);if(i===s.i){const bb=[a[0]+(b[0]-a[0])*s.f,a[1]+(b[1]-a[1])*s.f];if(pass===1)b=bb}
+    g.strokeStyle=COL[m.type];g.globalAlpha=pass?.95:.18;g.lineWidth=m.type==='rapid'?1.3:1.8;g.setLineDash(m.type==='rapid'?[5,4]:[]);g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke()});
+  g.globalAlpha=1;g.setLineDash([])}
+// ── 재생 ──
+let last=0;function loop(ts){const dt=Math.min(.1,(ts-last)/1000);last=ts;if(playing){t+=dt*speed;if(stopAt!==null&&t>=stopAt){t=stopAt;playing=false;stopAt=null;updPlay()}if(t>=total){t=total;playing=false;updPlay()}}draw();requestAnimationFrame(loop)}
+function updPlay(){$('#play').textContent=playing?'❚❚ 멈춤':t>=total&&total?'↺ 다시':'▶ 재생'}
+$('#play').onclick=()=>{if(t>=total)t=0;playing=!playing;stopAt=null;updPlay()};
+$('#restart').onclick=()=>{t=0;playing=false;updPlay()};
+$('#stepM').onclick=()=>{const s=at(t+1e-6);const m=s.f>=1-1e-6?moves[s.i+1]:s.m;if(!m)return;stopAt=m.t1;playing=true;updPlay()};
+$('#stepB').onclick=()=>{let s=at(t+1e-6),i=s.i;if(s.f>=1-1e-6)i++;if(!moves[i])return;const bl=moves[i].blk;while(moves[i+1]&&moves[i+1].blk===bl)i++;stopAt=moves[i].t1;playing=true;updPlay()};
+$('#tl').oninput=e=>{t=e.target.value/1000*total;playing=false;updPlay()};
+$('#spd').oninput=e=>{speed=2**+e.target.value;$('#spdv').textContent=(speed<1?speed.toFixed(2):speed)+'×'};
+$('#edit').onclick=()=>{$('#ed').hidden=false;$('#code').hidden=true;$('#apply').hidden=false;$('#edit').hidden=true;playing=false;updPlay()};
+$('#apply').onclick=()=>{$('#ed').hidden=true;$('#code').hidden=false;$('#apply').hidden=true;$('#edit').hidden=false;readStock();build();playing=true;updPlay()};
+$('#cpy').onclick=()=>copy($('#ed').value,'프로그램을 복사했어요');
+addEventListener('keydown',e=>{if(/TEXTAREA|INPUT|SELECT/.test(e.target.tagName))return;if(e.code==='Space'){e.preventDefault();$('#play').click()}if(e.code==='ArrowRight')$('#stepM').click();if(e.code==='ArrowDown'){e.preventDefault();$('#stepB').click()}});
+addEventListener('resize',()=>{fit();resetLayer()});window.addEventListener('themechange',()=>draw.ln=null);
+function stockUI(){$('#stock').innerHTML=mode==='lathe'?`소재 지름 Ø<input id="sD" type="number" value="${stock.D}"> 길이 <input id="sL" type="number" value="${stock.L}"> mm · 원점은 소재 끝면 중심`:
+  `소재 X <input id="sW" type="number" value="${stock.W}"> Y <input id="sH" type="number" value="${stock.H}"> 두께 <input id="sT" type="number" value="${stock.T}"> 공구 Ø<input id="tD" type="number" value="${tool.d}"> <select id="tK"><option value="drill"${tool.k==='drill'?' selected':''}>드릴</option><option value="flat"${tool.k==='flat'?' selected':''}>엔드밀</option></select> · 원점은 왼쪽 아래 윗면`;
+  $$('#stock input,#stock select').forEach(e=>e.onchange=()=>{readStock();build()})}
+function readStock(){if(mode==='lathe'){if($('#sD')){stock.D=+$('#sD').value||50;stock.L=+$('#sL').value||60}}else if($('#sW')){stock.W=+$('#sW').value||100;stock.H=+$('#sH').value||80;stock.T=+$('#sT').value||20;tool.d=+$('#tD').value||8;tool.k=$('#tK').value}}
+function load(m,id){mode=m;$$('.mtabs button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));ex=EX[m].find(e=>e.id===id)||EX[m][0];
+  $('#exSel').innerHTML=EX[m].map(e=>`<option value="${e.id}"${e.id===ex.id?' selected':''}>${e.name}</option>`).join('');
+  stock={...ex.stock};if(ex.tool)tool={...ex.tool};$('#ed').value=ex.code;stockUI();draw.ln=null;build();history.replaceState(null,'','#'+m+'-'+ex.id)}
+$$('.mtabs button').forEach(b=>b.onclick=()=>load(b.dataset.m));
+$('#exSel').onchange=e=>{load(mode,e.target.value);playing=true;updPlay()};
+// 코드표
+$('#ref').innerHTML=REF.map(c=>`<div class="col ${c.cls}"${c.cls==='both'?' style="grid-column:1/-1"':''}><h3>${c.title} <span>${c.tag}</span></h3>${c.groups.map(([gn,codes])=>`<div class="grp">${gn}</div><div class="chips">${codes.map(k=>{const[code,exid]=k.split(':'),dm=c.cls==='mill'?'mill':'lathe',desc=(D[dm][code]||D[c.cls==='mill'?'lathe':'mill'][code]||'');
+  return`<div class="chip${exid?' ex':''}" ${exid?`data-ex="${(c.cls==='mill'||['g81','g82','g83','g73m','g84','cont'].includes(exid))?'mill':'lathe'}:${exid}"`:''}><b>${code}</b><small>${desc}</small></div>`}).join('')}</div>`).join('')}</div>`).join('');
+$$('.chip.ex').forEach(c=>c.onclick=()=>{const[m,id]=c.dataset.ex.split(':');load(m,id);scrollTo({top:0,behavior:'smooth'});playing=true;updPlay()});
+const h=location.hash.slice(1).split('-');load(h[0]==='mill'?'mill':'lathe',h[1]);requestAnimationFrame(loop);
+</script>
+</body>
+</html>

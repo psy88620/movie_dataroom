@@ -2,6 +2,7 @@
 :root{--bg:#0d0d12;--fg:#f2f2f5;--mut:#8b8b99;--card:#171720;--line:#262633;--ac:#7c5cff;--ac2:#5ef2c8}
 :root[data-t=light]{--bg:#f4f1ea;--fg:#16161a;--mut:#6d6a63;--card:#fff;--line:#ddd8cc;--ac:#ff5a36;--ac2:#1f9d74}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,'Malgun Gothic','Apple SD Gothic Neo',sans-serif;transition:background .3s}
 a{color:inherit}
