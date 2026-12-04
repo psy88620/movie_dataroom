@@ -52,7 +52,7 @@ textarea#ed{height:46vh;font:13.5px/1.65 ui-monospace,Consolas,monospace;width:1
 .lathe .chip b{background:#1c7ed6}.mill .chip b{background:#e8590c}.both .chip b{background:#7950f2}
 .chip small{display:block;line-height:1.35}
 .chip.ex{cursor:pointer}.chip.ex:hover{border-color:var(--ac)}
-.cmp .ct{border-collapse:collapse;margin:4px 0 8px}.cmp .ct th,.cmp .ct td{border:1px solid var(--line);padding:6px 12px;text-align:left}.cmp .ct code{font-weight:800;font-size:15px}.cmp .note{font-size:13px;color:var(--mut);margin:0 0 8px}
+.cmp .ct{border-collapse:collapse;margin:4px 0 8px}.cmp .ct th,.cmp .ct td{border:1px solid var(--line);padding:6px 12px;text-align:left}.cmp .ct th{white-space:nowrap;vertical-align:top}.cmp .ct code{font-weight:800;font-size:15px}.cmp pre{margin:6px 0 10px}.cmp .note{font-size:13px;color:var(--mut);margin:0 0 8px}
 .chip.ex::after{content:'▶';margin-left:auto;font-size:11px;color:var(--ac)}
 @media(max-width:1000px){.lay,.refgrid{grid-template-columns:1fr}.code,textarea#ed{height:32vh}}
 </style>
@@ -102,6 +102,34 @@ textarea#ed{height:46vh;font:13.5px/1.65 ui-monospace,Consolas,monospace;width:1
           <table class="ct"><tr><th>절대</th><td><code>G90</code></td><td>원점 기준 위치</td></tr><tr><th>증분</th><td><code>G91</code></td><td>지금 위치에서 얼마나 더</td></tr></table>
           <p class="note">한 번 정하면 바꿀 때까지 계속 유지돼요(모달). 증분으로 쓴 뒤 <b>G90으로 돌려놓는 걸 잊으면</b> 다음 위치가 엉뚱해져요.</p>
           <button class="sm" data-ex="mill:g91">▶ G90 · G91 예제 실행</button></div>
+      </div>
+    </div>
+    <div class="card pad cmp" id="ref30" style="margin-top:18px">
+      <h3 style="margin:0 0 10px">📍 제1원점(G28)과 제2원점(G30) — "제2원점 뽑기"는 왜 할까?</h3>
+      <div class="refgrid">
+        <div>
+          <div class="grp">무엇인가요</div>
+          <table class="ct">
+            <tr><th>제1원점<br><code>G28</code></th><td><b>기계 원점</b>이에요. 기계를 만든 회사가 정해 둔 각 축의 끝 기준점이고, 전원을 켠 뒤 "원점 복귀"로 찾아가는 곳이에요. 보통 축이 갈 수 있는 맨 끝이라 가장 멀어요.</td></tr>
+            <tr><th>제2원점<br><code>G30</code></th><td>기계 좌표로 <b>미리 정해 둔 두 번째 기준 위치</b>예요(파라미터에 저장). 정하기 나름이지만 머시닝센터에서는 거의 <b>공구 교환(ATC) 위치</b>로, 선반에서는 <b>터렛이 안전하게 돌 수 있는 위치</b>로 정해 둬요. <code>G30 P3</code>·<code>P4</code>로 제3·제4원점도 쓸 수 있어요.</td></tr>
+          </table>
+          <div class="grp">"제2원점 뽑기"란</div>
+          <p class="note" style="color:var(--fg)">가공을 마친 공구를 제2원점으로 올려 보내는 것을 현장에서 흔히 "뽑는다"고 해요. 머시닝센터에서는 보통 <code>M06</code>(공구 교환) 바로 앞에 이렇게 써요.</p>
+          <pre>G91 G30 Z0.   (Z축만 제2원점 = 공구 교환 높이로)
+T02 M06       (공구 교환)
+G90 ...       (다시 절대 좌표로)</pre>
+        </div>
+        <div>
+          <div class="grp">왜 제2원점으로 뽑나요</div>
+          <ol class="note" style="color:var(--fg);line-height:1.8;padding-left:18px;margin:0 0 10px">
+            <li><b>공구 교환이 되는 높이라서.</b> 많은 머시닝센터는 Z축이 공구 교환 위치에 있어야 ATC 팔·매거진이 공구를 바꿀 수 있어요. 그 높이를 제2원점으로 정해 두는 거예요.</li>
+            <li><b>이동 거리가 짧아서.</b> 제1원점은 축의 맨 끝이라 멀어요. 교환에 필요한 만큼만 올라가면 매번 시간을 아낄 수 있어요(사이클 타임 단축).</li>
+            <li><b>부딪히지 않는 안전한 자리라서.</b> 선반은 터렛이 돌 때 척·소재·심압대와 부딪히지 않는 곳에서 공구를 바꿔야 해요. 큰 소재나 지그가 있을 때도 미리 정한 안전 위치로 보내면 돼요.</li>
+          </ol>
+          <div class="grp">⚠ 꼭 G91로 쓰는 이유</div>
+          <p class="note" style="color:var(--fg)">G28·G30은 <b>중간점을 거쳐서</b> 원점으로 가요. <code>G91 Z0.</code>은 "지금 위치에서 0만큼" = 중간점이 지금 자리라서 <b>그 자리에서 바로 위로</b> 올라가요. 그런데 <code>G90 G30 Z0.</code>으로 쓰면 중간점이 공작물 원점 Z0(소재 윗면)이 돼서, <b>먼저 소재 윗면까지 내려갔다가</b> 올라가요. 공구가 소재 속에 있으면 충돌이에요. 지정한 축만 움직이는 것도 기억하세요(Z0.만 쓰면 Z축만).</p>
+          <button class="sm" data-ex="mill:g81">▶ G30 → 공구 교환 예제 실행</button>
+        </div>
       </div>
     </div>
     <div class="refgrid" id="ref" style="margin-top:18px"></div>
@@ -231,9 +259,10 @@ M30`},
 ],
 mill:[
  {id:'g81',name:'G81 드릴 사이클 (구멍 6개)',stock:{W:100,H:80,T:20},tool:{d:8,k:'drill'},code:`O1081 (G81 드릴 - 구멍 6개)
-G90 G54 G00 X0. Y0.
+G90 G54 G00 X0. Y0. Z50.
+G91 G30 Z0. (제2원점 = 공구 교환 위치로)
 T01 M06
-S1000 M03
+G90 S1000 M03
 G43 Z30. H01
 G98 G81 X20. Y20. Z-8. R3. F100
 X50.
@@ -242,7 +271,8 @@ Y60.
 X50.
 X20.
 G80
-G00 Z100.
+G91 G28 Z0. (기계 원점으로)
+G90
 M30`},
  {id:'g91',name:'G90 절대 / G91 증분 비교',stock:{W:100,H:80,T:20},tool:{d:8,k:'drill'},code:`O1091 (G90 절대 / G91 증분 - 구멍 6개)
 G90 G54 G00 X0. Y0.
@@ -354,11 +384,11 @@ M30`},
 
 // ═════════ 코드 해설 ═════════
 const D={
- lathe:{G00:'급속 이송 — 깎지 않고 빠르게 이동',G01:'직선 절삭 — F 속도로 곧게 깎기',G02:'원호 절삭 (시계 방향)',G03:'원호 절삭 (반시계 방향)',G04:'휴지 — 잠깐 멈춤',G28:'기계 원점 복귀',G32:'나사 절삭 (한 줄)',G40:'공구 인선 R 보정 취소',G41:'인선 R 보정 왼쪽 — 진행 방향 기준 공구가 왼쪽 (주로 내경)',G42:'인선 R 보정 오른쪽 — 진행 방향 기준 공구가 오른쪽 (주로 외경)',G50:'주축 최고 회전수 제한 (좌표계 설정)',G54:'공작물 좌표계 1번 — 원점을 소재 쪽으로 옮김',
+ lathe:{G00:'급속 이송 — 깎지 않고 빠르게 이동',G01:'직선 절삭 — F 속도로 곧게 깎기',G02:'원호 절삭 (시계 방향)',G03:'원호 절삭 (반시계 방향)',G04:'휴지 — 잠깐 멈춤',G28:'기계 원점(제1원점) 복귀 — 중간점을 거쳐서',G30:'제2원점 복귀 — 공구 교환 위치로 (주로 G30 U0. W0.)',G32:'나사 절삭 (한 줄)',G40:'공구 인선 R 보정 취소',G41:'인선 R 보정 왼쪽 — 진행 방향 기준 공구가 왼쪽 (주로 내경)',G42:'인선 R 보정 오른쪽 — 진행 방향 기준 공구가 오른쪽 (주로 외경)',G50:'주축 최고 회전수 제한 (좌표계 설정)',G54:'공작물 좌표계 1번 — 원점을 소재 쪽으로 옮김',
   G70:'정삭 사이클 — P~Q 모양을 마지막으로 한 번 따라 깎기',G71:'외경 황삭 사이클 — Z방향으로 층층이 깎기',G72:'단면 황삭 사이클 — X방향으로 층층이 깎기',G73:'형상 반복 사이클 — 모양을 조금씩 안으로 옮기며 반복',G74:'단면 홈·펙 드릴 사이클',G75:'외경 홈 사이클',G76:'복합 나사 절삭 사이클 — 깊이를 나눠 자동 절입',
   G90:'외경·내경 절삭 사이클 (한 층)',G92:'나사 절삭 사이클 (한 층)',G94:'단면 절삭 사이클 (한 층)',G96:'절삭 속도 일정 (m/min)',G97:'회전수 일정 (rpm)',G98:'분당 이송 (mm/min)',G99:'회전당 이송 (mm/rev)',
   M00:'프로그램 정지',M01:'선택 정지',M03:'주축 정회전',M04:'주축 역회전',M05:'주축 정지',M08:'절삭유 켜기',M09:'절삭유 끄기',M30:'프로그램 끝 · 처음으로'},
- mill:{G00:'급속 이송',G01:'직선 절삭',G02:'원호 절삭 (시계 방향)',G03:'원호 절삭 (반시계 방향)',G04:'휴지',G17:'XY 평면 선택',G18:'ZX 평면',G19:'YZ 평면',G28:'기계 원점 복귀',G40:'공구 지름 보정 취소 — 공구 중심이 다시 프로그램 경로 위로',G41:'지름 보정 왼쪽 — 진행 방향으로 볼 때 공구가 경로 왼쪽에 붙음 (하향 절삭)',G42:'지름 보정 오른쪽 — 진행 방향으로 볼 때 공구가 경로 오른쪽에 붙음 (상향 절삭)',G43:'공구 길이 보정 (+) — H번호 길이만큼 올려서 공구 끝이 Z값에 오게',G44:'공구 길이 보정 (−) — 거의 안 씀',G49:'길이 보정 취소 — Z가 다시 주축 끝 기준',G54:'공작물 좌표계 1번 — 원점을 소재 쪽으로 옮김',G55:'공작물 좌표계 2번',G56:'공작물 좌표계 3번',
+ mill:{G00:'급속 이송',G01:'직선 절삭',G02:'원호 절삭 (시계 방향)',G03:'원호 절삭 (반시계 방향)',G04:'휴지',G17:'XY 평면 선택',G18:'ZX 평면',G19:'YZ 평면',G28:'기계 원점(제1원점) 복귀 — 중간점을 거쳐서 (주로 G91 G28 Z0.)',G30:'제2원점 복귀 — 공구 교환(ATC) 높이로 올려 보내기 (G91 G30 Z0. → M06)',G40:'공구 지름 보정 취소 — 공구 중심이 다시 프로그램 경로 위로',G41:'지름 보정 왼쪽 — 진행 방향으로 볼 때 공구가 경로 왼쪽에 붙음 (하향 절삭)',G42:'지름 보정 오른쪽 — 진행 방향으로 볼 때 공구가 경로 오른쪽에 붙음 (상향 절삭)',G43:'공구 길이 보정 (+) — H번호 길이만큼 올려서 공구 끝이 Z값에 오게',G44:'공구 길이 보정 (−) — 거의 안 씀',G49:'길이 보정 취소 — Z가 다시 주축 끝 기준',G54:'공작물 좌표계 1번 — 원점을 소재 쪽으로 옮김',G55:'공작물 좌표계 2번',G56:'공작물 좌표계 3번',
   G73:'고속 펙 드릴 — 조금 뚫고 살짝만 후퇴',G74:'역 탭 사이클',G76:'정밀 보링',G80:'고정 사이클 취소',G81:'드릴 사이클 — 한 번에 뚫기',G82:'카운터보링 — 바닥에서 잠깐 멈춤',G83:'심공 드릴 — 조금 뚫고 R점까지 빠지기 반복',G84:'탭 사이클 — 들어가고 역회전으로 나오기',G85:'보링 — 절삭 이송으로 들어가고 나오기',G86:'보링 (주축 정지 후 급속 복귀)',
   G90:'절대 좌표',G91:'증분 좌표',G98:'고정 사이클 후 초기점 복귀',G99:'고정 사이클 후 R점 복귀',M03:'주축 정회전',M04:'주축 역회전',M05:'주축 정지',M06:'공구 교환',M08:'절삭유 켜기',M09:'절삭유 끄기',M30:'프로그램 끝'}};
 const REF=[
@@ -372,9 +402,9 @@ const REF=[
   ['공구 길이 보정',['G43:g43','G44','G49:g43']],
   ['공구 지름 보정 (헷갈리기 쉬움!)',['G41:comp','G42:comp','G40:comp']],
   ['구멍 고정 사이클',['G81:g81','G82:g82','G83:g83','G73:g73m','G84:g84','G85:g84','G86','G76','G98','G99','G80']],
-  ['공구',['M06']]]},
+  ['공구 교환',['G30:g81','M06']]]},
  {cls:'both',title:'둘 다 쓰는 기본 코드',tag:'공통',groups:[
-  ['이동',['G00:g01','G01:g01','G02:g01','G03:g01','G04:g82','G28:g01']],
+  ['이동',['G00:g01','G01:g01','G02:g01','G03:g01','G04:g82','G28:g01','G30:g81']],
   ['좌표계',['G54:g81','G55','G56']],
   ['보조 기능 (M코드)',['M03','M04','M05','M08','M09','M30']]]},
 ];
@@ -456,8 +486,8 @@ function runLathe(B){
       if(cyc.g===94){mv('rapid',{x:A.x,z:Z},L,`G94: Z${Z}로 이동`);mv('feed',{x:X,z:Z},L,`G94: X${X}까지 단면 깎기`);mv('feed',{x:X,z:A.z},L,'G94: 앞으로 빠지기');mv('rapid',A,L,'G94: 시작점 복귀')}
       if(cyc.g===92){mv('rapid',{x:X,z:A.z},L,`G92: X${X}로 절입`);mv('thread',{x:X,z:Z},L,`G92: 나사 깎기 (리드 ${F})`,{pitch:F,zref:A.z});mv('rapid',{x:A.x,z:Z},L,'G92: 빠지기');mv('rapid',A,L,'G92: 시작점 복귀')}}
     else if(g.includes(4)){if(pos)M.push({type:'dwell',a:{...pos},b:{...pos},blk:L,note:'G04 휴지',sec:(b.w.X||b.w.U||(b.w.P||500)/1000)})}
-    else if(g.includes(28)&&pos){const H={x:stock.D+60,z:80},mid={x:'X'in b.w?b.w.X:pos.x+(b.w.U??0),z:'Z'in b.w?b.w.Z:pos.z+(b.w.W??0)},ax=has(b,'X','U'),az=has(b,'Z','W');
-      mv('rapid',{x:ax?mid.x:pos.x,z:az?mid.z:pos.z},L,'G28: 중간점을 거쳐서');mv('rapid',{x:ax?H.x:pos.x,z:az?H.z:pos.z},L,'G28: 기계 원점으로 급속 복귀')}
+    else if((g.includes(28)||g.includes(30))&&pos){const two=g.includes(30),H=two?{x:stock.D+40,z:50}:{x:stock.D+60,z:80},mid={x:'X'in b.w?b.w.X:pos.x+(b.w.U??0),z:'Z'in b.w?b.w.Z:pos.z+(b.w.W??0)},ax=has(b,'X','U'),az=has(b,'Z','W');
+      mv('rapid',{x:ax?mid.x:pos.x,z:az?mid.z:pos.z},L,(two?'G30':'G28')+': 중간점을 거쳐서');mv('rapid',{x:ax?H.x:pos.x,z:az?H.z:pos.z},L,two?'G30: 제2원점(공구 교환 위치)으로 급속 복귀':'G28: 기계 원점으로 급속 복귀')}
     else if(has(b,'X','Z','U','W')&&!g.includes(50)){const t=T();
       if((mot===2||mot===3)&&pos){arcPts({u:pos.z,v:pos.x/2},{u:t.z,v:t.x/2},mot===2,b.w.R,b.w.K,b.w.I,.3).forEach(q=>mv('feed',{x:q.v*2,z:q.u},L,mot===2?'G02 시계 방향 원호':'G03 반시계 방향 원호'))}
       else if(mot===32)mv('thread',t,L,'G32 나사 한 줄 깎기',{pitch:F,zref:pos?pos.z:t.z});
@@ -493,9 +523,9 @@ function runMill(B){
     const cg=g.find(x=>[73,81,82,83,84,85,86,89].includes(x));
     if(g.includes(43)||g.includes(44))lc=true;if(g.includes(49))lc=false;
     const T=()=>{const p=pos||{x:0,y:0,z:50};pz=abs?b.w.Z??pz:pz+(b.w.Z||0);return{x:abs?b.w.X??p.x:p.x+(b.w.X||0),y:abs?b.w.Y??p.y:p.y+(b.w.Y||0),z:lc?pz:pz-TL}};
-    if(g.includes(28)){if(pos){const H={x:stock.W+30,y:stock.H+30,z:60},inc=!abs,v=k=>k.toLowerCase(),mid={},to={};
+    if(g.includes(28)||g.includes(30)){if(pos){const two=g.includes(30),H=two?{x:stock.W+20,y:stock.H+20,z:45}:{x:stock.W+30,y:stock.H+30,z:60},inc=!abs,v=k=>k.toLowerCase(),mid={},to={};
       ['X','Y','Z'].forEach(k=>{const c=v(k);mid[c]=k in b.w?(inc?pos[c]+b.w[k]:b.w[k]):pos[c];to[c]=k in b.w?H[c]:pos[c]});
-      mv('rapid',mid,L,'G28: 중간점을 거쳐서');pz=to.z+(lc?0:TL);mv('rapid',to,L,`G28: ${['X','Y','Z'].filter(k=>k in b.w).join('·')}축 기계 원점으로 급속 복귀`)}continue}
+      mv('rapid',mid,L,(two?'G30':'G28')+': 중간점을 거쳐서');pz=to.z+(lc?0:TL);mv('rapid',to,L,two?`G30: ${['X','Y','Z'].filter(k=>k in b.w).join('·')}축 제2원점(공구 교환 위치)으로 급속 복귀`:`G28: ${['X','Y','Z'].filter(k=>k in b.w).join('·')}축 기계 원점으로 급속 복귀`)}continue}
     if(cg){if(!pos)pos={x:0,y:0,z:50};const R=abs?b.w.R??pos.z:pos.z+(b.w.R||0),Z=abs?b.w.Z:R+(b.w.Z||0);cyc={g:cg,Z,R,Q:b.w.Q||0,P:b.w.P||0,init:pos.z,inc:!abs}}
     if(cyc&&(cg||has(b,'X','Y'))){const p=pos,x=abs?b.w.X??p.x:p.x+(b.w.X||0),y=abs?b.w.Y??p.y:p.y+(b.w.Y||0),c=cyc,R=c.R,Z=c.Z,nm='G'+c.g;
       if('Z'in b.w&&!cg)c.Z=b.w.Z;
@@ -577,6 +607,7 @@ function draw(){const W=cv.clientWidth,H=cv.clientHeight;g.clearRect(0,0,W,H);co
   if(s.m&&s.m.blk!==draw.lk){draw.lk=s.m.blk;draw.inc=!!incAt[s.m.blk];const raw=($('#ed').value.split('\n')[s.m.blk]||'').toUpperCase().replace(/\(.*?\)/g,''),el=$('#info');let add='';
     if(mode==='lathe'&&/[UW]\s*-?\d/.test(raw)&&!/G7[0-6]|G28/.test(raw))add='<b>U · W</b> 증분 — 지금 위치에서 얼마나 더 갈지 (U는 지름값이라 U6.이면 반지름으로 3mm)';
     if(mode==='mill'&&draw.inc)add='<b>G91</b> 증분 모드 — X·Y·Z가 지금 위치에서 얼마나 더 갈지';
+    if(/G30/.test(raw))add='<b>G30</b> 제2원점 = 공구 교환·안전 위치. 왜 쓰는지는 아래 <a href="#ref30">📍 제1원점·제2원점</a> 설명을 보세요';
     if(add&&el)el.insertAdjacentHTML('beforeend',`<div class="ex" style="color:#20c997">${add}</div>`)}
   $('#tl').value=total?Math.round(t/total*1000):0}
 function drawLathe(s,cur){const R=stock.D/2,L=stock.L,dk=document.documentElement.dataset.t!=='light';
